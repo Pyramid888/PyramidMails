@@ -118,6 +118,10 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _submit() async {
+    if (p.requiresOAuth) {
+      setState(() => _error = 'Ce compte nécessite une connexion OAuth2, qui n’est pas encore disponible.');
+      return;
+    }
     if (!_form.currentState!.validate()) return;
     setState(() {
       _busy = true;
