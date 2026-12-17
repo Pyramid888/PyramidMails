@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: pyramidmail-main
+  cancel-in-progress: true
+
 jobs:
   quality:
     name: Analyse et tests
