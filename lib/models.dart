@@ -1,4 +1,3 @@
-/// Configuration complète d'un compte (sérialisée dans flutter_secure_storage).
 class AccountConfig {
   AccountConfig({
     required this.email,
@@ -55,8 +54,6 @@ class AccountConfig {
       );
 }
 
-/// Tâche locale, destinée à être relue par les futures apps Notes et Agenda.
-/// Format JSON stable, voir README (clé `pyramid.tasks.v1`).
 class TaskItem {
   TaskItem({
     required this.id,
@@ -75,7 +72,6 @@ class TaskItem {
   DateTime? dueDate;
   bool done;
 
-  /// Origine : {app, account, mailbox, uid, messageId, subject, from}
   final Map<String, dynamic>? source;
 
   Map<String, dynamic> toJson() => {
