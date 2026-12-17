@@ -38,7 +38,7 @@ class MailService {
           .connectToServer(account.imapHost, account.imapPort, isSecure: account.imapSsl)
           .timeout(_connectionTimeout);
       if (!account.imapSsl) {
-        await client.startTls();
+        await client.startTls().timeout(_connectionTimeout);
       }
       await client.login(account.username, account.password).timeout(_connectionTimeout);
       return client;
@@ -56,15 +56,15 @@ class MailService {
       await client
           .connectToServer(account.smtpHost, account.smtpPort, isSecure: account.smtpSsl)
           .timeout(_connectionTimeout);
-      await client.ehlo();
+      await client.ehlo().timeout(_connectionTimeout);
       if (!account.smtpSsl) {
         await client.startTls();
         await client.ehlo();
       }
       try {
-        await client.authenticate(account.username, account.password, AuthMechanism.plain);
+        await client.authenticate(account.username, account.password, AuthMechanism.plain).timeout(_connectionTimeout);
       } on SmtpException {
-        await client.authenticate(account.username, account.password, AuthMechanism.login);
+        await client.authenticate(account.username, account.password, AuthMechanism.login).timeout(_connectionTimeout);
       }
       return client;
     } catch (_) {
