@@ -52,7 +52,10 @@ jobs:
             cp -R "$RUNNER_TEMP/scaffold/android" ./android
           fi
           dart tool/patch_platforms.dart
+          mkdir -p assets
+          base64 -d assets/app_icon.png.base64 > assets/app_icon.png
           flutter pub get
+          dart run flutter_launcher_icons
       - name: Compiler l’APK
         run: flutter build apk --release
       - uses: actions/upload-artifact@v4
@@ -80,7 +83,10 @@ jobs:
             cp -R "$RUNNER_TEMP/scaffold/windows" ./windows
           fi
           dart tool/patch_platforms.dart
+          mkdir -p assets
+          base64 -d assets/app_icon.png.base64 > assets/app_icon.png
           flutter pub get
+          dart run flutter_launcher_icons
       - name: Compiler Windows
         run: flutter build windows --release
       - name: Créer l’archive Windows portable
@@ -146,7 +152,10 @@ jobs:
             cp -R "$RUNNER_TEMP/scaffold/ios" ./ios
           fi
           dart tool/patch_platforms.dart
+          mkdir -p assets
+          base64 -d assets/app_icon.png.base64 > assets/app_icon.png
           flutter pub get
+          dart run flutter_launcher_icons
       - name: Compiler et archiver l’application iOS
         run: |
           flutter build ios --release --no-codesign || true
