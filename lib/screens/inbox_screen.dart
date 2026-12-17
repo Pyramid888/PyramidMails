@@ -216,7 +216,10 @@ class _InboxScreenState extends State<InboxScreen> {
                   ],
                 ),
               );
-              if (ok == true) await state.removeAccount(widget.account.email);
+              if (ok == true) {
+                await MailService.instance.close();
+                await state.removeAccount(widget.account.email);
+              }
             },
           ),
         ]),
