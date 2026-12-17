@@ -128,13 +128,13 @@ class _LoginScreenState extends State<LoginScreen> {
         final found = await MailService.autodetect(
             email: _email.text.trim(), password: _password.text, displayName: _name.text.trim());
         if (found == null) {
-          throw MailException('Autodétection impossible. Renseignez les serveurs IMAP/SMTP manuellement.');
+          throw PyramidMailException('Autodétection impossible. Renseignez les serveurs IMAP/SMTP manuellement.');
         }
         if (mounted) setState(() => _apply(found));
       }
       final cfg = _build();
       if (cfg.imapHost.isEmpty || cfg.smtpHost.isEmpty) {
-        throw MailException('Les serveurs IMAP et SMTP sont obligatoires.');
+        throw PyramidMailException('Les serveurs IMAP et SMTP sont obligatoires.');
       }
       await MailService.testConnection(cfg);
       await AppState.instance.addAccount(cfg);
@@ -189,10 +189,24 @@ class _LoginScreenState extends State<LoginScreen> {
                     TextButton.icon(
                       onPressed: () => launchUrl(Uri.parse(p.passwordUrl!), mode: LaunchMode.externalApplication),
                       icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                      label: const Text('Où créer le mot de passe d’application ?'),
+                      label: const Text('Ouvrir les instructions du fournisseur'),
                     ),
                 ]),
               ),
+              if (p.requiresOAuth) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: scheme.errorContainer,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Text(
+                    'Ce fournisseur exige une authentification OAuth2. La connexion Microsoft ne peut pas être activée avec un simple mot de passe dans cette version.',
+                    style: TextStyle(color: scheme.onErrorContainer),
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               TextFormField(
                 controller: _name,
@@ -214,7 +228,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 obscureText: _obscure,
                 autocorrect: false,
                 enableSuggestions: false,
-                decoration: _dec('Mot de passe d’application',
+                decoration: _dec('Mot de passe ou mot de passe d’application',
                     suffix: IconButton(
                       icon: Icon(_obscure ? Icons.visibility_rounded : Icons.visibility_off_rounded),
                       onPressed: () => setState(() => _obscure = !_obscure),
@@ -273,7 +287,7 @@ class _LoginScreenState extends State<LoginScreen> {
               SizedBox(
                 height: 52,
                 child: FilledButton(
-                  onPressed: _busy ? null : _submit,
+                  onPressed: (_busy || p.requiresOAuth) ? null : _submit,
                   style: FilledButton.styleFrom(
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26))),
                   child: _busy
