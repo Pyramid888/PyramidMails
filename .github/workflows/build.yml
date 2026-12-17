@@ -73,6 +73,7 @@ jobs:
           channel: stable
           cache: true
       - name: Préparer Windows
+        shell: bash
         run: |
           if [ ! -d windows ]; then
             flutter create --project-name pyramid_mail --org app.pyramid --platforms=windows "$RUNNER_TEMP/scaffold"
