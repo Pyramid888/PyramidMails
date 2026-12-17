@@ -58,8 +58,7 @@ class MailService {
           .timeout(_connectionTimeout);
       await client.ehlo().timeout(_connectionTimeout);
       if (!account.smtpSsl) {
-        await client.startTls();
-        await client.ehlo();
+        await client.startTls().timeout(_connectionTimeout);
       }
       try {
         await client.authenticate(account.username, account.password, AuthMechanism.plain).timeout(_connectionTimeout);
@@ -209,13 +208,14 @@ class MailService {
   Future<void> close() async {
     final client = _imap;
     _imap = null;
+    _account = null;
     if (client == null) return;
 
     try {
-      await client.logout();
+      await client.logout().timeout(_connectionTimeout);
     } catch (_) {}
     try {
-      await client.disconnect();
+      await client.disconnect().timeout(_connectionTimeout);
     } catch (_) {}
   }
 
