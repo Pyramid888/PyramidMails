@@ -140,10 +140,10 @@ class MailService {
       displayName: displayName,
       username: incoming.getUserName(email) ?? email,
       imapHost: incomingHost,
-      imapPort: incoming.port ?? 993,
+      imapPort: incoming.port,
       imapSsl: incoming.socketType == SocketType.ssl,
       smtpHost: outgoingHost,
-      smtpPort: outgoing.port ?? 465,
+      smtpPort: outgoing.port,
       smtpSsl: outgoing.socketType == SocketType.ssl,
     );
   }
