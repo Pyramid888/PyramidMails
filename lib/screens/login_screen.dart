@@ -87,6 +87,7 @@ class _LoginScreenState extends State<LoginScreen> {
     _imapPort.text = c.imapPort.toString();
     _smtpHost.text = c.smtpHost;
     _smtpPort.text = c.smtpPort.toString();
+    _user.text = c.username;
     _imapSsl = c.imapSsl;
     _smtpSsl = c.smtpSsl;
   }
