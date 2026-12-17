@@ -114,8 +114,17 @@ class MailService {
     required String password,
     required String displayName,
   }) async {
-    final discovered = await Discover.discover(email).timeout(const Duration(seconds: 30));
+    final discovered = await Discover.discover(
+      email,
+      forceSslConnection: true,
+    ).timeout(const Duration(seconds: 30));
     if (discovered == null) return null;
+    if (discovered.isFromInsecureSource) {
+      throw PyramidMailException(
+        'Les paramètres détectés proviennent d’une source non sécurisée. '
+        'Saisissez les serveurs indiqués par votre fournisseur.',
+      );
+    }
 
     final incoming = discovered.preferredIncomingImapServer;
     final outgoing = discovered.preferredOutgoingSmtpServer;
@@ -129,6 +138,7 @@ class MailService {
       email: email,
       password: password,
       displayName: displayName,
+      username: incoming.getUserName(email) ?? email,
       imapHost: incomingHost,
       imapPort: incoming.port ?? 993,
       imapSsl: incoming.socketType == SocketType.ssl,
