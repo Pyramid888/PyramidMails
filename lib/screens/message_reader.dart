@@ -70,16 +70,16 @@ class _MessageReaderState extends State<MessageReader> {
   String _sanitizeHtml(String source) {
     return source
         .replaceAll(
-          RegExp(r'<(script|style|iframe|object|embed|form)\\b[^>]*>[\\s\\S]*?</\\1\\s*>', caseSensitive: false),
+          RegExp(r'<(script|style|iframe|object|embed|form)\b[^>]*>[\s\S]*?</\1\s*>', caseSensitive: false),
           '',
         )
-        .replaceAll(RegExp(r'<img\\b[^>]*>', caseSensitive: false), '')
+        .replaceAll(RegExp(r'<img\b[^>]*>', caseSensitive: false), '')
         .replaceAll(
-          RegExp(r'\\s+on[a-z]+\\s*=\\s*(["\']).*?\\1', caseSensitive: false, dotAll: true),
+          RegExp(r"""\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*')""", caseSensitive: false, dotAll: true),
           '',
         )
         .replaceAll(
-          RegExp(r'background-image\\s*:\\s*url\\s*\\([^)]*\\)', caseSensitive: false),
+          RegExp(r'background-image\s*:\s*url\s*\([^)]*\)', caseSensitive: false),
           'background-image:none',
         );
   }
@@ -215,7 +215,7 @@ class _MessageReaderState extends State<MessageReader> {
     final htmlSource = message.decodeTextHtmlPart();
     final hasHtml = htmlSource != null && htmlSource.trim().isNotEmpty;
     final plainText = message.decodeTextPlainPart() ?? '';
-    final hasRemoteImages = hasHtml && RegExp(r'<img\\b', caseSensitive: false).hasMatch(htmlSource);
+    final hasRemoteImages = hasHtml && RegExp(r'<img\b', caseSensitive: false).hasMatch(htmlSource);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
