@@ -1,6 +1,6 @@
 import 'package:enough_mail/enough_mail.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_html/flutter_html.dart';
+import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -262,10 +262,11 @@ class _MessageReaderState extends State<MessageReader> {
                 const SizedBox(height: 12),
               ],
               if (hasHtml)
-                Html(
-                  data: _sanitizeHtml(htmlSource),
-                  onLinkTap: (url, attributes, element) {
+                HtmlWidget(
+                  _sanitizeHtml(htmlSource),
+                  onTapUrl: (url) {
                     _openLink(url);
+                    return true;
                   },
                 )
               else
