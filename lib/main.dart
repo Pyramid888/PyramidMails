@@ -16,7 +16,6 @@ Future<void> main() async {
   runApp(const PyramidMailApp());
 }
 
-/// Autorise le glisser à la souris (Windows) pour les listes.
 class _AppScrollBehavior extends MaterialScrollBehavior {
   @override
   Set<PointerDeviceKind> get dragDevices => {
