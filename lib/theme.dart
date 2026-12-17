@@ -32,6 +32,5 @@ ThemeData buildTheme(Brightness b) {
   );
 }
 
-/// Couleur des « cartes » (blanc en clair, gris foncé en sombre).
 Color cardColor(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1C1C1F) : Colors.white;
