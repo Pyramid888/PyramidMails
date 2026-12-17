@@ -58,7 +58,7 @@ Sur téléphone, les messages s’ouvrent sur une page dédiée. Sur les fenêtr
 
 - Les identifiants sont enregistrés dans le stockage sécurisé du système.
 - Les connexions aux serveurs de messagerie utilisent SSL/TLS ou STARTTLS.
-- Les images distantes des e-mails HTML sont masquées pour limiter le suivi à l’ouverture.
+- Les images distantes et les contenus actifs des e-mails HTML sont bloqués pour limiter le suivi et les contenus dangereux à l’ouverture.
 - Les liens présents dans les messages s’ouvrent dans le navigateur ou l’application correspondante.
 - PyramidMail ne dispose pas d’un serveur central qui stocke les boîtes aux lettres.
 
