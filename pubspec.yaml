@@ -12,7 +12,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   enough_mail: ^3.0.0
-  flutter_html: ^3.0.0
+  flutter_widget_from_html_core: ^0.18.0
   flutter_secure_storage: ^9.2.4
   shared_preferences: ^2.3.2
   url_launcher: ^6.3.0
