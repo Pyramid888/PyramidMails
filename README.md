@@ -1,4 +1,4 @@
-# PyramidMail
+# PyramidMails
 
 PyramidMail est une application de messagerie pour iPhone, Android et Windows. Elle permet de consulter et d’envoyer des e-mails depuis plusieurs comptes dans une seule interface.
 
