@@ -48,7 +48,7 @@ void main() {
   updateFile('ios/Runner/Info.plist', (source) {
     return source.replaceAllMapped(
       RegExp(r'(<key>(?:CFBundleDisplayName|CFBundleName)</key>\s*<string>)[^<]*'),
-      (match) => '\${match[1]}PyramidMail',
+      (match) => match[1]! + 'PyramidMail',
     );
   });
 
