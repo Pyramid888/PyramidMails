@@ -10,6 +10,8 @@ void main() {
       expect(providerForEmail('test@sfr.fr')?.id, 'sfr');
       expect(providerForEmail('test@laposte.net')?.id, 'laposte');
       expect(providerForEmail('test@fastmail.com')?.id, 'fastmail');
+      expect(providerForEmail('test@bbox.fr')?.id, 'bbox');
+      expect(providerForEmail('test@mailbox.org')?.id, 'mailbox');
     });
 
     test('signale les comptes Microsoft qui nécessitent OAuth2', () {
