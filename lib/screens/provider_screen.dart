@@ -39,7 +39,7 @@ class ProviderScreen extends StatelessWidget {
                           leading: CircleAvatar(
                               backgroundColor: p.color, child: Icon(p.icon, color: Colors.white)),
                           title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                          subtitle: Text(p.isManual ? 'Autodétection ou réglages manuels' : 'Réglages automatiques'),
+                          subtitle: Text(p.requiresOAuth ? 'OAuth2 requis' : (p.isManual ? 'Autodétection ou réglages manuels' : 'Réglages automatiques')),
                           trailing: const Icon(Icons.chevron_right_rounded),
                           onTap: () => Navigator.of(context)
                               .push(MaterialPageRoute(builder: (_) => LoginScreen(provider: p))),
