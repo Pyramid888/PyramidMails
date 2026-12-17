@@ -5,70 +5,88 @@ import 'package:enough_mail/enough_mail.dart';
 
 import 'models.dart';
 
-class MailException implements Exception {
-  MailException(this.message);
+class PyramidMailException implements Exception {
+  PyramidMailException(this.message);
+
   final String message;
+
   @override
   String toString() => message;
 }
 
-/// Toute la logique IMAP/SMTP de PyramidMail. Aucun serveur tiers : connexion directe au fournisseur.
 class MailService {
   MailService._();
-  static final MailService instance = MailService._();
 
-  static const Duration _timeout = Duration(seconds: 25);
-  static const List<String> _autoSavesSent = ['gmail', 'yahoo', 'outlook', 'office365'];
+  static final MailService instance = MailService._();
+  static const Duration _connectionTimeout = Duration(seconds: 25);
+  static const Duration _operationTimeout = Duration(seconds: 60);
+  static const List<String> _providersSaveSentAutomatically = [
+    'gmail',
+    'yahoo',
+    'outlook',
+    'office365',
+  ];
 
   ImapClient? _imap;
   AccountConfig? _account;
-  Future<void> _tail = Future.value();
+  Future<void> _queue = Future.value();
 
-  // ───────────────────────── Connexions ─────────────────────────
-
-  static Future<ImapClient> _openImap(AccountConfig a) async {
-    final c = ImapClient(isLogEnabled: false);
+  static Future<ImapClient> _openImap(AccountConfig account) async {
+    final client = ImapClient(isLogEnabled: false);
     try {
-      await c.connectToServer(a.imapHost, a.imapPort, isSecure: a.imapSsl).timeout(_timeout);
-      if (!a.imapSsl) await c.startTls();
-      await c.login(a.username, a.password).timeout(_timeout);
-      return c;
-    } catch (_) {
-      try {
-        await c.disconnect();
-      } catch (_) {}
-      rethrow;
-    }
-  }
-
-  static Future<SmtpClient> _openSmtp(AccountConfig a) async {
-    final c = SmtpClient('pyramidmail.local', isLogEnabled: false);
-    try {
-      await c.connectToServer(a.smtpHost, a.smtpPort, isSecure: a.smtpSsl).timeout(_timeout);
-      await c.ehlo();
-      if (!a.smtpSsl) await c.startTls();
-      try {
-        await c.authenticate(a.username, a.password, AuthMechanism.plain);
-      } on SmtpException {
-        await c.authenticate(a.username, a.password, AuthMechanism.login);
+      await client
+          .connectToServer(account.imapHost, account.imapPort, isSecure: account.imapSsl)
+          .timeout(_connectionTimeout);
+      if (!account.imapSsl) {
+        await client.startTls();
       }
-      return c;
+      await client.login(account.username, account.password).timeout(_connectionTimeout);
+      return client;
     } catch (_) {
       try {
-        await c.disconnect();
+        await client.disconnect();
       } catch (_) {}
       rethrow;
     }
   }
 
-  /// Test réel : connexion + authentification IMAP puis SMTP.
-  static Future<void> testConnection(AccountConfig a) async {
-    ImapClient imap;
+  static Future<SmtpClient> _openSmtp(AccountConfig account) async {
+    final client = SmtpClient('pyramidmail.local', isLogEnabled: false);
     try {
-      imap = await _openImap(a);
-    } catch (e) {
-      throw MailException('Réception (IMAP ${a.imapHost}:${a.imapPort}) : ${explain(e)}');
+      await client
+          .connectToServer(account.smtpHost, account.smtpPort, isSecure: account.smtpSsl)
+          .timeout(_connectionTimeout);
+      await client.ehlo();
+      if (!account.smtpSsl) {
+        await client.startTls();
+        await client.ehlo();
+      }
+      try {
+        await client.authenticate(account.username, account.password, AuthMechanism.plain);
+      } on SmtpException {
+        await client.authenticate(account.username, account.password, AuthMechanism.login);
+      }
+      return client;
+    } catch (_) {
+      try {
+        await client.disconnect();
+      } catch (_) {}
+      rethrow;
     }
+  }
+
+  static Future<void> testConnection(AccountConfig account) async {
+    late final ImapClient imap;
+    try {
+      imap = await _openImap(account);
+    } catch (error) {
+      throw PyramidMailException(
+        'Réception (IMAP ${account.imapHost}:${account.imapPort}) : ${explain(error)}',
+      );
+    } finally {
+      // La connexion SMTP est testée séparément après la fermeture IMAP.
+    }
+
     try {
       await imap.logout();
     } catch (_) {}
@@ -76,12 +94,15 @@ class MailService {
       await imap.disconnect();
     } catch (_) {}
 
-    SmtpClient smtp;
+    late final SmtpClient smtp;
     try {
-      smtp = await _openSmtp(a);
-    } catch (e) {
-      throw MailException('Envoi (SMTP ${a.smtpHost}:${a.smtpPort}) : ${explain(e)}');
+      smtp = await _openSmtp(account);
+    } catch (error) {
+      throw PyramidMailException(
+        'Envoi (SMTP ${account.smtpHost}:${account.smtpPort}) : ${explain(error)}',
+      );
     }
+
     try {
       await smtp.quit();
     } catch (_) {}
@@ -90,168 +111,214 @@ class MailService {
     } catch (_) {}
   }
 
-  /// Autodétection des serveurs (autoconfig Mozilla / ISPDB / DNS), sans clé API.
   static Future<AccountConfig?> autodetect({
     required String email,
     required String password,
     required String displayName,
   }) async {
-    final cfg = await Discover.discover(email).timeout(const Duration(seconds: 30));
-    if (cfg == null) return null;
-    final imap = cfg.preferredIncomingImapServer;
-    final smtp = cfg.preferredOutgoingSmtpServer;
-    if (imap == null || smtp == null) return null;
-    final imapHost = imap.hostname;
-    final smtpHost = smtp.hostname;
-    if (imapHost == null || smtpHost == null) return null;
+    final discovered = await Discover.discover(email).timeout(const Duration(seconds: 30));
+    if (discovered == null) return null;
+
+    final incoming = discovered.preferredIncomingImapServer;
+    final outgoing = discovered.preferredOutgoingSmtpServer;
+    final incomingHost = incoming?.hostname;
+    final outgoingHost = outgoing?.hostname;
+    if (incoming == null || outgoing == null || incomingHost == null || outgoingHost == null) {
+      return null;
+    }
+
     return AccountConfig(
       email: email,
       password: password,
       displayName: displayName,
-      imapHost: imapHost,
-      imapPort: imap.port ?? 993,
-      imapSsl: imap.socketType == SocketType.ssl,
-      smtpHost: smtpHost,
-      smtpPort: smtp.port ?? 465,
-      smtpSsl: smtp.socketType == SocketType.ssl,
+      imapHost: incomingHost,
+      imapPort: incoming.port ?? 993,
+      imapSsl: incoming.socketType == SocketType.ssl,
+      smtpHost: outgoingHost,
+      smtpPort: outgoing.port ?? 465,
+      smtpSsl: outgoing.socketType == SocketType.ssl,
     );
   }
 
-  /// Message d'erreur lisible en français.
-  static String explain(Object e) {
-    if (e is MailException) return e.message;
-    final raw = e.toString();
-    final s = raw.toLowerCase();
-    if (e is TimeoutException) {
-      return 'Le serveur ne répond pas (délai dépassé). Vérifiez votre connexion et l’adresse du serveur.';
+  static String explain(Object error) {
+    if (error is PyramidMailException) return error.message;
+
+    final raw = error.toString();
+    final normalized = raw.toLowerCase();
+
+    if (error is TimeoutException) {
+      return 'Le serveur ne répond pas. Vérifiez votre connexion et les paramètres du compte.';
     }
-    if (e is HandshakeException || e is TlsException || s.contains('handshake') || s.contains('certificate')) {
-      return 'Connexion sécurisée impossible (TLS/certificat). Vérifiez le port et le mode SSL/TLS ou STARTTLS.';
+    if (error is HandshakeException ||
+        error is TlsException ||
+        normalized.contains('handshake') ||
+        normalized.contains('certificate')) {
+      return 'La connexion sécurisée a échoué. Vérifiez le port et le réglage SSL/TLS ou STARTTLS.';
     }
-    if (e is SocketException || s.contains('failed host lookup') || s.contains('socketexception')) {
-      return 'Serveur injoignable. Vérifiez votre connexion Internet et le nom du serveur.';
+    if (error is SocketException ||
+        normalized.contains('failed host lookup') ||
+        normalized.contains('socketexception') ||
+        normalized.contains('connection refused') ||
+        normalized.contains('connection reset')) {
+      return 'Le serveur est injoignable. Vérifiez votre connexion Internet et le nom du serveur.';
     }
-    if (s.contains('authenticationfailed') ||
-        s.contains('invalid credentials') ||
-        s.contains('login failed') ||
-        s.contains('authentication') ||
-        s.contains('535') ||
-        s.contains('app password') ||
-        s.contains('application-specific') ||
-        s.contains('web login required')) {
-      return 'Identifiants refusés. Utilisez un mot de passe d’application (pas votre mot de passe habituel) et vérifiez que l’accès IMAP est activé.';
+    if (normalized.contains('authenticationfailed') ||
+        normalized.contains('invalid credentials') ||
+        normalized.contains('login failed') ||
+        normalized.contains('authentication') ||
+        normalized.contains('535') ||
+        normalized.contains('app password') ||
+        normalized.contains('application-specific') ||
+        normalized.contains('web login required')) {
+      return 'Le fournisseur a refusé les identifiants. Vérifiez le mot de passe, l’accès IMAP et les éventuelles exigences de mot de passe d’application.';
     }
-    final short = raw.length > 160 ? raw.substring(0, 160) : raw;
-    return 'Erreur inattendue : $short';
+
+    final message = raw.length > 200 ? raw.substring(0, 200) : raw;
+    return 'La connexion a échoué : $message';
   }
 
-  // ───────────────────────── Session IMAP ─────────────────────────
+  static bool _isConnectionError(Object error) {
+    if (error is SocketException ||
+        error is TimeoutException ||
+        error is HandshakeException ||
+        error is TlsException) {
+      return true;
+    }
+    final message = error.toString().toLowerCase();
+    return message.contains('connection closed') ||
+        message.contains('connection reset') ||
+        message.contains('broken pipe') ||
+        message.contains('socketexception') ||
+        message.contains('unexpected end of file');
+  }
 
-  Future<void> connect(AccountConfig a) async {
+  Future<void> connect(AccountConfig account) async {
     await close();
-    _account = a;
-    _imap = await _openImap(a);
+    _account = account;
+    _imap = await _openImap(account);
   }
 
   Future<void> close() async {
-    final c = _imap;
+    final client = _imap;
     _imap = null;
-    if (c != null) {
-      try {
-        await c.logout();
-      } catch (_) {}
-      try {
-        await c.disconnect();
-      } catch (_) {}
-    }
+    if (client == null) return;
+
+    try {
+      await client.logout();
+    } catch (_) {}
+    try {
+      await client.disconnect();
+    } catch (_) {}
   }
 
-  /// Exécute les opérations IMAP l'une après l'autre, avec une reconnexion automatique.
-  Future<T> _run<T>(Future<T> Function(ImapClient c) op) {
+  Future<T> _run<T>(
+    Future<T> Function(ImapClient client) operation, {
+    bool retryOnConnectionError = true,
+  }) {
     final completer = Completer<T>();
-    _tail = _tail.then((_) async {
+    _queue = _queue.then((_) async {
       try {
-        completer.complete(await _runInner(op));
-      } catch (e, s) {
-        completer.completeError(e, s);
+        completer.complete(
+          await _runOperation(operation, retryOnConnectionError: retryOnConnectionError),
+        );
+      } catch (error, stackTrace) {
+        completer.completeError(error, stackTrace);
       }
     });
     return completer.future;
   }
 
-  Future<T> _runInner<T>(Future<T> Function(ImapClient c) op) async {
-    final a = _account;
-    if (a == null) throw MailException('Aucun compte actif.');
+  Future<T> _runOperation<T>(
+    Future<T> Function(ImapClient client) operation, {
+    required bool retryOnConnectionError,
+  }) async {
+    final account = _account;
+    if (account == null) {
+      throw PyramidMailException('Aucun compte actif.');
+    }
+
     try {
-      final c = _imap ??= await _openImap(a);
-      return await op(c).timeout(const Duration(seconds: 60));
-    } catch (_) {
+      final client = _imap ??= await _openImap(account);
+      return await operation(client).timeout(_operationTimeout);
+    } catch (error) {
+      if (!retryOnConnectionError || !_isConnectionError(error)) {
+        rethrow;
+      }
       await close();
-      _imap = await _openImap(a);
-      return await op(_imap!).timeout(const Duration(seconds: 60));
+      _imap = await _openImap(account);
+      return await operation(_imap!).timeout(_operationTimeout);
     }
   }
 
-  int _rank(Mailbox b) {
-    if (b.isInbox) return 0;
-    if (b.isDrafts) return 1;
-    if (b.isSent) return 2;
-    if (b.isArchive) return 3;
-    if (b.isJunk) return 4;
-    if (b.isTrash) return 5;
+  int _mailboxRank(Mailbox mailbox) {
+    if (mailbox.isInbox) return 0;
+    if (mailbox.isDrafts) return 1;
+    if (mailbox.isSent) return 2;
+    if (mailbox.isArchive) return 3;
+    if (mailbox.isJunk) return 4;
+    if (mailbox.isTrash) return 5;
     return 6;
   }
 
-  Future<List<Mailbox>> listMailboxes() => _run((c) async {
-        final all = await c.listMailboxes();
-        final list = all.where((b) => !b.flags.contains(MailboxFlag.noSelect)).toList();
-        list.sort((x, y) {
-          final r = _rank(x).compareTo(_rank(y));
-          return r != 0 ? r : x.name.toLowerCase().compareTo(y.name.toLowerCase());
+  Future<List<Mailbox>> listMailboxes() => _run((client) async {
+        final mailboxes = await client.listMailboxes();
+        final selectable = mailboxes
+            .where((mailbox) => !mailbox.flags.contains(MailboxFlag.noSelect))
+            .toList();
+        selectable.sort((a, b) {
+          final rank = _mailboxRank(a).compareTo(_mailboxRank(b));
+          return rank != 0 ? rank : a.name.toLowerCase().compareTo(b.name.toLowerCase());
         });
-        return list;
+        return selectable;
       });
 
-  /// Chargement rapide : uniquement les en-têtes (expéditeur, objet, date, drapeaux).
-  Future<List<MimeMessage>> fetchHeaders(Mailbox box, {int count = 30}) => _run((c) async {
-        final selected = await c.selectMailbox(box);
+  Future<List<MimeMessage>> fetchHeaders(Mailbox mailbox, {int count = 30}) =>
+      _run((client) async {
+        final selected = await client.selectMailbox(mailbox);
         if (selected.messagesExists == 0) return <MimeMessage>[];
-        final res = await c.fetchRecentMessages(
+
+        final result = await client.fetchRecentMessages(
           messageCount: count,
           criteria: '(UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT DATE MESSAGE-ID)])',
         );
-        final msgs = res.messages.toList();
-        final epoch = DateTime.fromMillisecondsSinceEpoch(0);
-        msgs.sort((a, b) => (b.decodeDate() ?? epoch).compareTo(a.decodeDate() ?? epoch));
-        return msgs;
+        final messages = result.messages.toList();
+        final oldest = DateTime.fromMillisecondsSinceEpoch(0);
+        messages.sort(
+          (a, b) => (b.decodeDate() ?? oldest).compareTo(a.decodeDate() ?? oldest),
+        );
+        return messages;
       });
 
-  /// Télécharge le message complet (corps texte/HTML) et le marque comme lu.
-  Future<MimeMessage> fetchFull(Mailbox box, MimeMessage header) => _run((c) async {
-        await c.selectMailbox(box);
+  Future<MimeMessage> fetchFull(Mailbox mailbox, MimeMessage header) =>
+      _run((client) async {
+        await client.selectMailbox(mailbox);
         final uid = header.uid;
-        final seq = header.sequenceId;
-        final FetchImapResult res;
+        final sequence = header.sequenceId;
+        final FetchImapResult result;
+
         if (uid != null) {
-          res = await c.uidFetchMessage(uid, 'BODY.PEEK[]');
-        } else if (seq != null) {
-          res = await c.fetchMessage(seq, 'BODY.PEEK[]');
+          result = await client.uidFetchMessage(uid, 'BODY.PEEK[]');
+        } else if (sequence != null) {
+          result = await client.fetchMessage(sequence, 'BODY.PEEK[]');
         } else {
-          throw MailException('Message introuvable.');
+          throw PyramidMailException('Message introuvable.');
         }
-        if (res.messages.isEmpty) {
-          throw MailException('Message introuvable (il a peut-être été supprimé).');
+
+        if (result.messages.isEmpty) {
+          throw PyramidMailException('Ce message est introuvable ou a été supprimé.');
         }
+
         if (!header.isSeen && uid != null) {
           try {
-            await c.uidStore(MessageSequence.fromId(uid, isUid: true), [MessageFlags.seen]);
+            await client.uidStore(
+              MessageSequence.fromId(uid, isUid: true),
+              [MessageFlags.seen],
+            );
             header.isSeen = true;
           } catch (_) {}
         }
-        return res.messages.first;
+        return result.messages.first;
       });
-
-  // ───────────────────────── Envoi ─────────────────────────
 
   Future<void> send({
     required List<MailAddress> to,
@@ -260,25 +327,30 @@ class MailService {
     required String body,
     MimeMessage? replyTo,
   }) async {
-    final a = _account;
-    if (a == null) throw MailException('Aucun compte actif.');
-    final from = MailAddress(a.displayName, a.email);
-
-    final MessageBuilder b;
-    if (replyTo != null) {
-      b = MessageBuilder.prepareReplyToMessage(replyTo, from, replyAll: false, quoteOriginalText: false);
-    } else {
-      b = MessageBuilder()..from = [from];
+    final account = _account;
+    if (account == null) {
+      throw PyramidMailException('Aucun compte actif.');
     }
-    b.to = to;
-    if (cc.isNotEmpty) b.cc = cc;
-    b.subject = subject;
-    b.addText(body);
-    final mime = b.buildMimeMessage();
 
-    final smtp = await _openSmtp(a);
+    final from = MailAddress(account.displayName, account.email);
+    final builder = replyTo == null
+        ? (MessageBuilder()..from = [from])
+        : MessageBuilder.prepareReplyToMessage(
+            replyTo,
+            from,
+            replyAll: false,
+            quoteOriginalText: false,
+          );
+
+    builder.to = to;
+    if (cc.isNotEmpty) builder.cc = cc;
+    builder.subject = subject;
+    builder.addText(body);
+    final message = builder.buildMimeMessage();
+
+    final smtp = await _openSmtp(account);
     try {
-      await smtp.sendMessage(mime);
+      await smtp.sendMessage(message);
     } finally {
       try {
         await smtp.quit();
@@ -288,23 +360,29 @@ class MailService {
       } catch (_) {}
     }
 
-    // Les fournisseurs qui ne classent pas eux-mêmes dans « Envoyés » : copie via IMAP.
-    final host = a.imapHost.toLowerCase();
-    if (!_autoSavesSent.any(host.contains)) {
+    final host = account.imapHost.toLowerCase();
+    if (!_providersSaveSentAutomatically.any(host.contains)) {
       try {
-        await _run((c) async {
-          final boxes = await c.listMailboxes();
-          Mailbox? sent;
-          for (final m in boxes) {
-            if (m.isSent) {
-              sent = m;
-              break;
+        await _run(
+          (client) async {
+            final mailboxes = await client.listMailboxes();
+            Mailbox? sentMailbox;
+            for (final mailbox in mailboxes) {
+              if (mailbox.isSent) {
+                sentMailbox = mailbox;
+                break;
+              }
             }
-          }
-          if (sent != null) {
-            await c.appendMessage(mime, targetMailbox: sent, flags: [MessageFlags.seen]);
-          }
-        });
+            if (sentMailbox != null) {
+              await client.appendMessage(
+                message,
+                targetMailbox: sentMailbox,
+                flags: [MessageFlags.seen],
+              );
+            }
+          },
+          retryOnConnectionError: false,
+        );
       } catch (_) {}
     }
   }
