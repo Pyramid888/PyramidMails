@@ -33,28 +33,28 @@ void main() {
 
   updateFile('android/app/build.gradle.kts', (source) {
     return source.replaceAll(
-      RegExp(r'minSdk\\s*=\\s*flutter\\.minSdkVersion'),
+      RegExp(r'minSdk\s*=\s*flutter\.minSdkVersion'),
       'minSdk = 23',
     );
   });
 
   updateFile('android/app/build.gradle', (source) {
     return source.replaceAll(
-      RegExp(r'minSdkVersion\\s+flutter\\.minSdkVersion'),
+      RegExp(r'minSdkVersion\s+flutter\.minSdkVersion'),
       'minSdkVersion 23',
     );
   });
 
   updateFile('ios/Runner/Info.plist', (source) {
     return source.replaceAllMapped(
-      RegExp(r'(<key>(?:CFBundleDisplayName|CFBundleName)</key>\\s*<string>)[^<]*'),
-      (match) => '${match[1]}PyramidMail',
+      RegExp(r'(<key>(?:CFBundleDisplayName|CFBundleName)</key>\s*<string>)[^<]*'),
+      (match) => '\${match[1]}PyramidMail',
     );
   });
 
   updateFile('ios/Podfile', (source) {
     return source.replaceFirst(
-      RegExp(r"^#?\\s*platform :ios, '[^']*'", multiLine: true),
+      RegExp(r"^#?\s*platform :ios, '[^']*'", multiLine: true),
       "platform :ios, '13.0'",
     );
   });
