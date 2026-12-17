@@ -70,17 +70,24 @@ class _MessageReaderState extends State<MessageReader> {
   String _sanitizeHtml(String source) {
     return source
         .replaceAll(
-          RegExp(r'<(script|style|iframe|object|embed|form)\b[^>]*>[\s\S]*?</\1\s*>', caseSensitive: false),
+          RegExp(
+            r'<(script|style|iframe|object|embed|form|video|audio)\b[^>]*>[\s\S]*?</\1\s*>',
+            caseSensitive: false,
+          ),
           '',
         )
-        .replaceAll(RegExp(r'<img\b[^>]*>', caseSensitive: false), '')
+        .replaceAll(RegExp(r'<(img|source|track)\b[^>]*\/?>', caseSensitive: false), '')
+        .replaceAll(
+          RegExp(r'''\s+(srcset|poster)\s*=\s*("[^"]*"|'[^']*')''', caseSensitive: false),
+          '',
+        )
         .replaceAll(
           RegExp(r"""\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*')""", caseSensitive: false, dotAll: true),
           '',
         )
         .replaceAll(
-          RegExp(r'background-image\s*:\s*url\s*\([^)]*\)', caseSensitive: false),
-          'background-image:none',
+          RegExp(r'url\s*\([^)]*\)', caseSensitive: false),
+          'none',
         );
   }
 
