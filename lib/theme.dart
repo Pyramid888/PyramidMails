@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-const String kAppName = 'PyramidMail';
+const String kAppName = 'Mails';
 const Color kAccent = Color(0xFF3E91FF);
 const double kRadius = 24;
 
