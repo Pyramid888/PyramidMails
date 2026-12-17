@@ -53,7 +53,7 @@ jobs:
           fi
           dart tool/patch_platforms.dart
           mkdir -p assets
-          base64 -d assets/app_icon.png.base64 > assets/app_icon.png
+          dart tool/decode_icon.dart
           flutter pub get
           dart run flutter_launcher_icons
       - name: Compiler l’APK
@@ -84,7 +84,7 @@ jobs:
           fi
           dart tool/patch_platforms.dart
           mkdir -p assets
-          base64 -d assets/app_icon.png.base64 > assets/app_icon.png
+          dart tool/decode_icon.dart
           flutter pub get
           dart run flutter_launcher_icons
       - name: Compiler Windows
@@ -153,7 +153,7 @@ jobs:
           fi
           dart tool/patch_platforms.dart
           mkdir -p assets
-          base64 -d assets/app_icon.png.base64 > assets/app_icon.png
+          dart tool/decode_icon.dart
           flutter pub get
           dart run flutter_launcher_icons
       - name: Compiler et archiver l’application iOS
