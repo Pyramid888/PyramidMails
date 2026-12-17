@@ -5,7 +5,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
 
-/// Stockage local des tâches (clé `pyramid.tasks.v1`), partagé avec les futures apps.
 class TaskStore extends ChangeNotifier {
   TaskStore._();
   static final TaskStore instance = TaskStore._();
