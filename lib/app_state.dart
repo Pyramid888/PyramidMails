@@ -5,7 +5,6 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'models.dart';
 
-/// Comptes enregistrés (chiffrés par le Keychain / Keystore / DPAPI selon la plateforme).
 class AppState extends ChangeNotifier {
   AppState._();
   static final AppState instance = AppState._();
