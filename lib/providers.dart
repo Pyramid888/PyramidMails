@@ -46,7 +46,7 @@ const List<MailProvider> kProviders = [
     smtpHost: 'smtp.gmail.com',
     domains: ['gmail.com', 'googlemail.com'],
     passwordUrl: 'https://myaccount.google.com/apppasswords',
-    passwordHelp: 'Activez la validation en deux étapes sur votre compte Google, puis créez un mot de passe d’application. Le mot de passe habituel du compte ne fonctionne pas avec cette connexion IMAP.',
+    passwordHelp: 'Google recommande une connexion « Se connecter avec Google » (OAuth2), qui n’est pas encore intégrée à PyramidMail. En attendant, vous pouvez essayer un mot de passe d’application après avoir activé la validation en deux étapes. Google peut toutefois refuser cette méthode selon le compte ou ses règles de sécurité.',
   ),
   MailProvider(
     id: 'icloud',
