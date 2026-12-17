@@ -57,6 +57,23 @@ void main() {
     );
   });
 
+  final kotlinRoot = Directory('android/app/src/main/kotlin');
+  if (kotlinRoot.existsSync()) {
+    for (final entity in kotlinRoot.listSync(recursive: true)) {
+      if (entity is! File || !entity.path.endsWith('MainActivity.kt')) continue;
+      var source = entity.readAsStringSync();
+      source = source.replaceFirst(
+        RegExp(r'^package\s+[^;\r\n]+', multiLine: true),
+        'package com.pyramid.mails',
+      );
+      final destination = File('android/app/src/main/kotlin/com/pyramid/mails/MainActivity.kt');
+      destination.parent.createSync(recursive: true);
+      destination.writeAsStringSync(source);
+      if (entity.path != destination.path) entity.deleteSync();
+      break;
+    }
+  }
+
   updateFile('ios/Runner/Info.plist', (source) {
     return source.replaceAllMapped(
       RegExp(r'(<key>(?:CFBundleDisplayName|CFBundleName)</key>\s*<string>)[^<]*'),
