@@ -1,0 +1,77 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import 'models.dart';
+
+/// Comptes enregistrés (chiffrés par le Keychain / Keystore / DPAPI selon la plateforme).
+class AppState extends ChangeNotifier {
+  AppState._();
+  static final AppState instance = AppState._();
+
+  static const _kAccounts = 'pyramidmail.accounts.v1';
+  static const _kActive = 'pyramidmail.active.v1';
+  final FlutterSecureStorage _storage = const FlutterSecureStorage();
+
+  List<AccountConfig> accounts = [];
+  String? _activeEmail;
+  bool ready = false;
+
+  AccountConfig? get active {
+    for (final a in accounts) {
+      if (a.email == _activeEmail) return a;
+    }
+    return accounts.isEmpty ? null : accounts.first;
+  }
+
+  Future<void> load() async {
+    try {
+      final raw = await _storage.read(key: _kAccounts);
+      if (raw != null) {
+        accounts = (jsonDecode(raw) as List)
+            .map((e) => AccountConfig.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList();
+      }
+      _activeEmail = await _storage.read(key: _kActive);
+    } catch (_) {
+      accounts = [];
+    }
+    ready = true;
+    notifyListeners();
+  }
+
+  Future<void> _persist() async {
+    await _storage.write(
+      key: _kAccounts,
+      value: jsonEncode(accounts.map((a) => a.toJson()).toList()),
+    );
+    if (_activeEmail == null) {
+      await _storage.delete(key: _kActive);
+    } else {
+      await _storage.write(key: _kActive, value: _activeEmail);
+    }
+  }
+
+  Future<void> addAccount(AccountConfig account) async {
+    accounts = [...accounts.where((a) => a.email != account.email), account];
+    _activeEmail = account.email;
+    await _persist();
+    notifyListeners();
+  }
+
+  Future<void> setActive(String email) async {
+    _activeEmail = email;
+    await _persist();
+    notifyListeners();
+  }
+
+  Future<void> removeAccount(String email) async {
+    accounts = accounts.where((a) => a.email != email).toList();
+    if (_activeEmail == email) {
+      _activeEmail = accounts.isEmpty ? null : accounts.first.email;
+    }
+    await _persist();
+    notifyListeners();
+  }
+}
