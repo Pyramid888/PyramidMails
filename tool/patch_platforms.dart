@@ -3,12 +3,9 @@ import 'dart:io';
 void updateFile(String path, String Function(String) update) {
   final file = File(path);
   if (!file.existsSync()) return;
-
   final original = file.readAsStringSync();
   final updated = update(original);
-  if (updated != original) {
-    file.writeAsStringSync(updated);
-  }
+  if (updated != original) file.writeAsStringSync(updated);
 }
 
 void main() {
@@ -21,7 +18,6 @@ void main() {
       RegExp(r'android:label="[^"]*"'),
       'android:label="Mails"',
     );
-
     if (!updated.contains('android.permission.INTERNET')) {
       updated = updated.replaceFirst(
         '<application',
@@ -33,14 +29,14 @@ void main() {
 
   updateFile('android/app/build.gradle.kts', (source) {
     var updated = source.replaceAll(
-      RegExp(r'namespace\\s*=\\s*"[^"]+"'),
+      RegExp(r'namespace\s*=\s*"[^"]+"'),
       'namespace = "com.pyramid.mails"',
     );
     updated = updated.replaceAll(
-      RegExp(r'applicationId\\s*=\\s*"[^"]+"'),
+      RegExp(r'applicationId\s*=\s*"[^"]+"'),
       'applicationId = "com.pyramid.mails"',
     );
-    return source.replaceAll(
+    return updated.replaceAll(
       RegExp(r'minSdk\s*=\s*flutter\.minSdkVersion'),
       'minSdk = 23',
     );
@@ -48,11 +44,11 @@ void main() {
 
   updateFile('android/app/build.gradle', (source) {
     var updated = source.replaceAll(
-      RegExp(r'namespace\\s+"[^"]+"'),
+      RegExp(r'namespace\s+"[^"]+"'),
       'namespace "com.pyramid.mails"',
     );
     updated = updated.replaceAll(
-      RegExp(r'applicationId\\s+"[^"]+"'),
+      RegExp(r'applicationId\s+"[^"]+"'),
       'applicationId "com.pyramid.mails"',
     );
     return updated.replaceAll(
