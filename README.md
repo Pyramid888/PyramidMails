@@ -4,6 +4,15 @@ PyramidMail est une application de messagerie pour iPhone, Android et Windows. E
 
 Les messages restent hébergés chez votre fournisseur. PyramidMail se connecte directement aux serveurs de messagerie et enregistre les identifiants dans le stockage sécurisé de l’appareil.
 
+## Installation sur Windows
+
+Téléchargez **PyramidMail-Setup.exe** depuis l’artefact **PyramidMail-Windows-Installer** du dernier workflow GitHub Actions, puis lancez-le. L’installateur copie l’application et toutes ses bibliothèques nécessaires dans Program Files, crée un raccourci dans le menu Démarrer et propose aussi un raccourci sur le Bureau.
+
+Après l’installation, ouvrez PyramidMail depuis le menu Démarrer ou son raccourci. Il n’est plus nécessaire de lancer le fichier téléchargé. Pour supprimer l’application, utilisez **Paramètres Windows > Applications > Applications installées**.
+
+Le fichier `pyramid_mail.exe` du dossier de compilation n’est pas autonome : il doit rester avec les DLL et le dossier `data` fournis dans l’archive Windows complète.
+
+
 ## Première connexion
 
 1. Ouvrez PyramidMail.
