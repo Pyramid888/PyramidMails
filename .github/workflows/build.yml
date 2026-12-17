@@ -103,7 +103,8 @@ jobs:
             throw "La version de PyramidMail est introuvable dans pubspec.yaml."
           }
           $version = ($versionLine.Line -replace '^version:\s*', '').Trim().Split('+')[0]
-          $iscc = Join-Path $env:ProgramFiles\(x86) "Inno Setup 6\ISCC.exe"
+          $programFilesX86 = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFilesX86)
+          $iscc = Join-Path $programFilesX86 "Inno Setup 6\ISCC.exe"
           if (!(Test-Path $iscc)) {
             throw "Le compilateur Inno Setup est introuvable : $iscc"
           }
