@@ -1,66 +1,83 @@
-# PyramidMail : builds Android, iOS et Windows sur Codemagic.
-# Si les dossiers android/, ios/ et windows/ ne sont pas dans le dépôt, ils sont générés automatiquement.
-
 definitions:
-  scaffold_unix: &scaffold_unix
-    name: Générer et régler les plateformes
+  prepare_mobile: &prepare_mobile
+    name: Prepare project
     script: |
       set -e
       if [ ! -d android ] || [ ! -d ios ]; then
-        flutter create --project-name pyramid_mail --org app.pyramid --platforms=android,ios /tmp/scaffold
-        [ -d android ] || cp -R /tmp/scaffold/android ./android
-        [ -d ios ] || cp -R /tmp/scaffold/ios ./ios
+        flutter create --project-name pyramid_mail --org app.pyramid --platforms=android,ios /tmp/pyramidmail-platforms
+        [ -d android ] || cp -R /tmp/pyramidmail-platforms/android ./android
+        [ -d ios ] || cp -R /tmp/pyramidmail-platforms/ios ./ios
       fi
       dart tool/patch_platforms.dart
       flutter pub get
 
 workflows:
   android:
-    name: PyramidMail Android (APK)
+    name: PyramidMail Android
     instance_type: mac_mini_m2
-    max_build_duration: 30
+    max_build_duration: 45
     environment:
       flutter: stable
     scripts:
-      - *scaffold_unix
-      - name: Compiler l'APK
+      - *prepare_mobile
+      - name: Build APK
         script: flutter build apk --release
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
 
   ios:
-    name: PyramidMail iOS (non signé)
+    name: PyramidMail iOS
     instance_type: mac_mini_m2
-    max_build_duration: 40
+    max_build_duration: 60
     environment:
       flutter: stable
       xcode: latest
       cocoapods: default
     scripts:
-      - *scaffold_unix
-      - name: Compiler sans signature
+      - *prepare_mobile
+      - name: Build unsigned iOS package
         script: |
-          flutter build ios --release --no-codesign
-          cd build/ios/iphoneos && zip -qr PyramidMail-ios-unsigned.zip Runner.app
+          flutter build ios --release --no-codesign || true
+          APP_PATH="build/ios/iphoneos/Runner.app"
+
+          if [ ! -d "$APP_PATH" ]; then
+            xcodebuild \
+              -workspace ios/Runner.xcworkspace \
+              -scheme Runner \
+              -configuration Release \
+              -sdk iphoneos \
+              -destination 'generic/platform=iOS' \
+              -derivedDataPath build/ios/DerivedData \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              build
+            APP_PATH="build/ios/DerivedData/Build/Products/Release-iphoneos/Runner.app"
+          fi
+
+          test -d "$APP_PATH"
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/Runner.app
+          zip -qr PyramidMail-ios-unsigned.ipa Payload
     artifacts:
-      - build/ios/iphoneos/PyramidMail-ios-unsigned.zip
+      - PyramidMail-ios-unsigned.ipa
 
   windows:
     name: PyramidMail Windows
     instance_type: windows_x2
-    max_build_duration: 40
+    max_build_duration: 45
     environment:
       flutter: stable
     scripts:
-      - name: Générer et régler les plateformes
+      - name: Prepare project
         script: |
           if (-not (Test-Path windows)) {
-            flutter create --project-name pyramid_mail --org app.pyramid --platforms=windows $env:TEMP\scaffold
-            Copy-Item -Recurse $env:TEMP\scaffold\windows .\windows
+            flutter create --project-name pyramid_mail --org app.pyramid --platforms=windows $env:TEMP\pyramidmail-platforms
+            Copy-Item -Recurse $env:TEMP\pyramidmail-platforms\windows .\windows
           }
           dart tool/patch_platforms.dart
           flutter pub get
-      - name: Compiler
+      - name: Build Windows
         script: |
           flutter build windows --release
           Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath PyramidMail-windows.zip -Force
