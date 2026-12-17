@@ -31,6 +31,9 @@ Les réglages sont préremplis pour :
 - AOL Mail
 - OVHcloud
 - IONOS
+- Bouygues Telecom (Bbox)
+- Gandi Mail
+- mailbox.org
 - Mail.com
 
 Pour un autre service, choisissez **Autre fournisseur**. PyramidMail essaiera de trouver les paramètres automatiquement. Vous pourrez aussi saisir les serveurs IMAP et SMTP fournis par votre opérateur.
