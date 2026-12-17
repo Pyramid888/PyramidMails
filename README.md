@@ -13,6 +13,8 @@ Les messages restent hébergés chez votre fournisseur. PyramidMail se connecte 
 
 Pour certains services, le mot de passe habituel ne fonctionne pas : il faut créer un mot de passe d’application depuis les paramètres du compte. Le lien d’aide correspondant est affiché pendant la connexion.
 
+**Gmail :** Google recommande « Se connecter avec Google » (OAuth2). Cette connexion n’est pas encore intégrée. Un mot de passe d’application peut fonctionner si la validation en deux étapes est activée, mais Google ne garantit pas cette méthode pour tous les comptes.
+
 ## Fournisseurs disponibles
 
 Les réglages sont préremplis pour :
