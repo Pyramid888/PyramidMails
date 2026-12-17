@@ -83,8 +83,6 @@ class MailService {
       throw PyramidMailException(
         'Réception (IMAP ${account.imapHost}:${account.imapPort}) : ${explain(error)}',
       );
-    } finally {
-      // La connexion SMTP est testée séparément après la fermeture IMAP.
     }
 
     try {
