@@ -1,0 +1,7 @@
+flutter_launcher_icons:
+  android: false
+  ios: true
+  image_path: assets/app_icon.png
+  remove_alpha_ios: true
+  windows:
+    generate: false
