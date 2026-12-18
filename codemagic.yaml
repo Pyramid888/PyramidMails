@@ -47,12 +47,12 @@ workflows:
           cd android
           set -o pipefail
           ./gradlew signingReport --no-daemon | tee ../android-signing-report.txt
-          DEBUG_SHA1="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias AndroidDebugKey -storepass android 2>&1 | sed -nE 's/^[[:space:]]*SHA1: (.*)$/\\1/p' | head -n 1 | tr -d '\\r')"
+          DEBUG_SHA1="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias AndroidDebugKey -storepass android 2>&1 | awk -F'SHA1: ' '/SHA1: / { print $2; exit }')"
           if [ -z "$DEBUG_SHA1" ]; then
             echo "Unable to read the Android debug keystore SHA-1 fingerprint."
             exit 1
           fi
-          printf '\\nCI Android Debug SHA-1: %s\\n' "$DEBUG_SHA1" | tee -a ../android-signing-report.txt
+          echo "CI Android Debug SHA-1: $DEBUG_SHA1" | tee -a ../android-signing-report.txt
           echo "Android debug SHA-1: $DEBUG_SHA1"
       - name: Build APK
         script: |

@@ -56,6 +56,7 @@ jobs:
           channel: stable
           cache: true
       - name: Restaurer la clé Android Debug
+        id: android-debug-cache
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
@@ -75,6 +76,12 @@ jobs:
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
+      - name: Sauvegarder la clé Android Debug
+        if: steps.android-debug-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: pyramidmails-android-debug-keystore-v1
       - name: Préparer Android
         run: |
           if [ ! -d android ]; then
@@ -91,14 +98,20 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew signingReport --no-daemon | tee ../android-signing-report.txt
-          DEBUG_SHA1="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias AndroidDebugKey -storepass android 2>&1 | sed -nE 's/^[[:space:]]*SHA1: (.*)$/\\1/p' | head -n 1 | tr -d '\\r')"
+          DEBUG_SHA1="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias AndroidDebugKey -storepass android 2>&1 | awk -F'SHA1: ' '/SHA1: / { print $2; exit }')"
           if [ -z "$DEBUG_SHA1" ]; then
             echo "Impossible de lire la SHA-1 de la clé Android Debug."
             exit 1
           fi
           echo "CI_DEBUG_SHA1=$DEBUG_SHA1" >> "$GITHUB_ENV"
-          printf '\\nCI Android Debug SHA-1: %s\\n' "$DEBUG_SHA1" | tee -a ../android-signing-report.txt
-          printf '## Empreinte SHA-1 Android (debug)\\n\\nSHA1: %s\\n\\nPackage: com.pyramid.mails\\n' "$DEBUG_SHA1" >> "$GITHUB_STEP_SUMMARY"
+          echo "CI Android Debug SHA-1: $DEBUG_SHA1" | tee -a ../android-signing-report.txt
+          {
+            echo "## Empreinte SHA-1 Android (debug)"
+            echo
+            echo "SHA1: $DEBUG_SHA1"
+            echo
+            echo "Package: com.pyramid.mails"
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Publier le rapport de signature
         uses: actions/upload-artifact@v4
         with:
@@ -110,7 +123,14 @@ jobs:
       - name: Vérifier la signature de l’APK
         run: |
           APK_PATH="build/app/outputs/flutter-apk/app-release.apk"
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          APKSIGNER=""
+          if [ -n "$SDK_ROOT" ] && [ -d "$SDK_ROOT/build-tools" ]; then
+            APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          fi
+          if [ -z "$APKSIGNER" ]; then
+            APKSIGNER="$(command -v apksigner || true)"
+          fi
           if [ -z "$APKSIGNER" ]; then
             echo "apksigner est introuvable dans le SDK Android."
             exit 1
