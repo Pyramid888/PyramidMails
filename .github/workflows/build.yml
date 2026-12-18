@@ -151,10 +151,17 @@ jobs:
           CERT_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK_PATH" 2>&1)"
           printf '%s\\n' "$CERT_OUTPUT" | tee apk-signing-report.txt
           APK_SHA1="$(printf '%s\\n' "$CERT_OUTPUT" | sed -nE 's/.*certificate SHA-1 digest:[[:space:]]*([[:xdigit:]:]+).*/\\1/ip' | head -n 1 | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          if [ -z "$APK_SHA1" ]; then
+            PEM_OUTPUT="$("$APKSIGNER" verify --print-certs-pem "$APK_PATH" 2>&1)"
+            printf '%s\\n' "$PEM_OUTPUT" | sed -n '/-----BEGIN CERTIFICATE-----/,/-----END CERTIFICATE-----/p' > apk-certificate.pem
+            if [ -s apk-certificate.pem ]; then
+              APK_SHA1="$(openssl x509 -in apk-certificate.pem -noout -fingerprint -sha1 | sed -E 's/^[^=]+=//' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+            fi
+          fi
           EXPECTED_SHA1="$(printf '%s' "$CI_DEBUG_SHA1" | tr -d ':' | tr '[:lower:]' '[:upper:]')"
           if [ -z "$APK_SHA1" ]; then
-            echo "Le certificat est valide, mais la SHA-1 n'a pas été reconnue dans la sortie apksigner."
-            echo "Sortie complète conservée dans apk-signing-report.txt."
+            echo "Impossible d'extraire l'empreinte du certificat APK, même depuis le PEM."
+            echo "Sortie apksigner conservée dans apk-signing-report.txt."
             exit 1
           fi
           if [ "$APK_SHA1" != "$EXPECTED_SHA1" ]; then
@@ -192,6 +199,7 @@ jobs:
             android-signing-report.txt
             apk-signing-report.txt
             apk-badging.txt
+            apk-certificate.pem
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
