@@ -25,12 +25,17 @@ workflows:
       - name: Generate Android signing report
         script: |
           cd android
-          ./gradlew signingReport --no-daemon | Tee-Object -FilePath ../android-signing-report.txt
-          $report = Get-Content ../android-signing-report.txt -Raw
-          if ($report -notmatch '(?s)Variant: debug.*?SHA1:\s*([A-Fa-f0-9:]+)') {
-            throw "Unable to find the debug SHA-1 fingerprint."
-          }
-          "Android debug SHA-1: $($Matches[1])"
+          ./gradlew signingReport --no-daemon | tee ../android-signing-report.txt
+          DEBUG_SHA1="$(awk '
+            /Variant: debug/ { in_debug=1; next }
+            /Variant:/ && in_debug { exit }
+            in_debug && /SHA1:/ { sub(/^.*SHA1:[[:space:]]*/, ""); print; exit }
+          ' ../android-signing-report.txt)"
+          if [ -z "$DEBUG_SHA1" ]; then
+            echo "Unable to find the debug SHA-1 fingerprint."
+            exit 1
+          fi
+          echo "Android debug SHA-1: $DEBUG_SHA1"
       - name: Build APK
         script: |
           flutter build apk --release
