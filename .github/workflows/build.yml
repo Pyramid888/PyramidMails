@@ -65,7 +65,7 @@ jobs:
           mkdir -p assets
           dart tool/decode_icon.dart
           flutter pub get
-          dart run flutter_launcher_icons -f flutter_launcher_icons-android.yaml
+          dart run flutter_launcher_icons -f launcher_icons_android.yaml
       - name: Générer le rapport de signature Android
         working-directory: android
         run: |
@@ -117,7 +117,7 @@ jobs:
           mkdir -p assets
           dart tool/decode_icon.dart
           flutter pub get
-          dart run flutter_launcher_icons -f flutter_launcher_icons-windows.yaml
+          dart run flutter_launcher_icons -f launcher_icons_windows.yaml
       - name: Compiler Windows
         run: flutter build windows --release
       - name: Installer Inno Setup
@@ -177,7 +177,7 @@ jobs:
           mkdir -p assets
           dart tool/decode_icon.dart
           flutter pub get
-          dart run flutter_launcher_icons -f flutter_launcher_icons-ios.yaml
+          dart run flutter_launcher_icons -f launcher_icons_ios.yaml
       - name: Compiler et archiver l’application iOS
         run: |
           flutter build ios --release --no-codesign || true

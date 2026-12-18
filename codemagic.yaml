@@ -23,7 +23,7 @@ workflows:
     scripts:
       - *prepare_mobile
       - name: Generate Android launcher icons
-        script: dart run flutter_launcher_icons -f flutter_launcher_icons-android.yaml
+        script: dart run flutter_launcher_icons -f launcher_icons_android.yaml
       - name: Generate Android signing report
         script: |
           cd android
@@ -56,7 +56,7 @@ workflows:
     scripts:
       - *prepare_mobile
       - name: Generate iOS launcher icons
-        script: dart run flutter_launcher_icons -f flutter_launcher_icons-ios.yaml
+        script: dart run flutter_launcher_icons -f launcher_icons_ios.yaml
       - name: Build unsigned iOS package
         script: |
           flutter build ios --release --no-codesign || true
@@ -101,7 +101,7 @@ workflows:
           New-Item -ItemType Directory -Force -Path assets | Out-Null
           dart tool/decode_icon.dart
           flutter pub get
-          dart run flutter_launcher_icons -f flutter_launcher_icons-windows.yaml
+          dart run flutter_launcher_icons -f launcher_icons_windows.yaml
       - name: Build Windows application
         script: flutter build windows --release
       - name: Install Inno Setup
