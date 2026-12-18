@@ -277,7 +277,6 @@ jobs:
 
   ios:
     name: iOS (IPA non signé)
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_all }}
     runs-on: macos-latest
     needs: quality
     steps:
