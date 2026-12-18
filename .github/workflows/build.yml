@@ -134,9 +134,9 @@ jobs:
           if (!$versionLine) {
             throw "La version de PyramidMail est introuvable dans pubspec.yaml."
           }
-          $version = ($versionLine.Line -replace '^version:\\s*', '').Trim().Split('+')[0]
+          $version = ($versionLine.Line -replace '^version:\s*', '').Trim().Split('+')[0]
           $programFilesX86 = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFilesX86)
-          $iscc = Join-Path $programFilesX86 "Inno Setup 6\\ISCC.exe"
+          $iscc = Join-Path $programFilesX86 "Inno Setup 6\ISCC.exe"
           if (!(Test-Path $iscc)) {
             throw "Le compilateur Inno Setup est introuvable : $iscc"
           }
@@ -188,16 +188,16 @@ jobs:
           APP_PATH="build/ios/iphoneos/Runner.app"
 
           if [ ! -d "$APP_PATH" ]; then
-            xcodebuild \\
-              -workspace ios/Runner.xcworkspace \\
-              -scheme Runner \\
-              -configuration Release \\
-              -sdk iphoneos \\
-              -destination 'generic/platform=iOS' \\
-              -derivedDataPath build/ios/DerivedData \\
-              CODE_SIGNING_ALLOWED=NO \\
-              CODE_SIGNING_REQUIRED=NO \\
-              CODE_SIGN_IDENTITY="" \\
+            xcodebuild \
+              -workspace ios/Runner.xcworkspace \
+              -scheme Runner \
+              -configuration Release \
+              -sdk iphoneos \
+              -destination 'generic/platform=iOS' \
+              -derivedDataPath build/ios/DerivedData \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
               build
             APP_PATH="build/ios/DerivedData/Build/Products/Release-iphoneos/Runner.app"
           fi
