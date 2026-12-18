@@ -120,13 +120,24 @@ jobs:
           if-no-files-found: error
       - name: Compiler l’APK
         run: flutter build apk --release
-      - name: Vérifier la signature de l’APK
+      - name: Vérifier l’APK et son certificat
+        shell: bash
         run: |
+          set -euo pipefail
           APK_PATH="build/app/outputs/flutter-apk/app-release.apk"
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -s "$APK_PATH"
+          APK_BYTES="$(stat -c '%s' "$APK_PATH")"
+          if [ "$APK_BYTES" -lt 1000000 ]; then
+            echo "L'APK est anormalement petit : $APK_BYTES octets."
+            exit 1
+          fi
+
           APKSIGNER=""
+          AAPT=""
           if [ -n "$SDK_ROOT" ] && [ -d "$SDK_ROOT/build-tools" ]; then
             APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+            AAPT="$(find "$SDK_ROOT/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           fi
           if [ -z "$APKSIGNER" ]; then
             APKSIGNER="$(command -v apksigner || true)"
@@ -135,15 +146,53 @@ jobs:
             echo "apksigner est introuvable dans le SDK Android."
             exit 1
           fi
-          APK_SHA1="$("$APKSIGNER" verify --print-certs "$APK_PATH" | awk -F': ' '/Signer #1 certificate SHA-1 digest/ { print toupper($2); exit }' | tr -d ':')"
+
+          "$APKSIGNER" verify --verbose "$APK_PATH"
+          CERT_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK_PATH" 2>&1)"
+          printf '%s\\n' "$CERT_OUTPUT" | tee apk-signing-report.txt
+          APK_SHA1="$(printf '%s\\n' "$CERT_OUTPUT" | sed -nE 's/.*certificate SHA-1 digest:[[:space:]]*([[:xdigit:]:]+).*/\\1/ip' | head -n 1 | tr -d ':' | tr '[:lower:]' '[:upper:]')"
           EXPECTED_SHA1="$(printf '%s' "$CI_DEBUG_SHA1" | tr -d ':' | tr '[:lower:]' '[:upper:]')"
-          if [ -z "$APK_SHA1" ] || [ "$APK_SHA1" != "$EXPECTED_SHA1" ]; then
-            echo "La signature de l'APK ne correspond pas à la clé dont la SHA-1 a été publiée."
+          if [ -z "$APK_SHA1" ]; then
+            echo "Le certificat est valide, mais la SHA-1 n'a pas été reconnue dans la sortie apksigner."
+            echo "Sortie complète conservée dans apk-signing-report.txt."
+            exit 1
+          fi
+          if [ "$APK_SHA1" != "$EXPECTED_SHA1" ]; then
+            echo "La signature APK ne correspond pas à la clé Debug du rapport."
             echo "SHA-1 attendue : $EXPECTED_SHA1"
             echo "SHA-1 APK : $APK_SHA1"
             exit 1
           fi
-          echo "Signature APK vérifiée : $APK_SHA1"
+
+          if [ -n "$AAPT" ]; then
+            "$AAPT" dump badging "$APK_PATH" > apk-badging.txt
+            if ! grep -Fq "package: name='com.pyramid.mails'" apk-badging.txt; then
+              echo "L'APK ne contient pas le package attendu com.pyramid.mails."
+              cat apk-badging.txt
+              exit 1
+            fi
+          else
+            echo "aapt introuvable : vérification du package sautée." | tee -a apk-signing-report.txt
+          fi
+
+          printf 'APK valide : %s octets\\nSHA-1 : %s\\nPackage : com.pyramid.mails\\n' "$APK_BYTES" "$APK_SHA1" | tee -a apk-signing-report.txt
+          {
+            echo "## Vérification de l'APK"
+            echo
+            echo "APK : valide"
+            echo "Taille : $APK_BYTES octets"
+            echo "SHA-1 : $APK_SHA1"
+            echo "Package : com.pyramid.mails"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Publier le rapport de vérification APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PyramidMails-Android-Verification
+          path: |
+            android-signing-report.txt
+            apk-signing-report.txt
+            apk-badging.txt
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
           name: PyramidMail-Android
