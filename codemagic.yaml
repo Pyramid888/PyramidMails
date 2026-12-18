@@ -20,23 +20,39 @@ workflows:
     max_build_duration: 45
     environment:
       flutter: stable
+    cache:
+      cache_paths:
+        - ~/.android/debug.keystore
     scripts:
       - *prepare_mobile
       - name: Generate Android launcher icons
         script: dart run flutter_launcher_icons -f launcher_icons_android.yaml
+      - name: Create Android debug keystore if missing
+        script: |
+          mkdir -p "$HOME/.android"
+          if ! keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias AndroidDebugKey >/dev/null 2>&1; then
+            rm -f "$HOME/.android/debug.keystore"
+            keytool -genkeypair -v -noprompt \\
+              -keystore "$HOME/.android/debug.keystore" \\
+              -storepass android \\
+              -alias AndroidDebugKey \\
+              -keypass android \\
+              -keyalg RSA \\
+              -keysize 2048 \\
+              -validity 10000 \\
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
       - name: Generate Android signing report
         script: |
           cd android
+          set -o pipefail
           ./gradlew signingReport --no-daemon | tee ../android-signing-report.txt
-          DEBUG_SHA1="$(awk '
-            /Variant: debug/ { in_debug=1; next }
-            /Variant:/ && in_debug { exit }
-            in_debug && /SHA1:/ { sub(/^.*SHA1:[[:space:]]*/, ""); print; exit }
-          ' ../android-signing-report.txt)"
+          DEBUG_SHA1="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias AndroidDebugKey -storepass android 2>&1 | sed -nE 's/^[[:space:]]*SHA1: (.*)$/\\1/p' | head -n 1 | tr -d '\\r')"
           if [ -z "$DEBUG_SHA1" ]; then
-            echo "Unable to find the debug SHA-1 fingerprint."
+            echo "Unable to read the Android debug keystore SHA-1 fingerprint."
             exit 1
           fi
+          printf '\\nCI Android Debug SHA-1: %s\\n' "$DEBUG_SHA1" | tee -a ../android-signing-report.txt
           echo "Android debug SHA-1: $DEBUG_SHA1"
       - name: Build APK
         script: |

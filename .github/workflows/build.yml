@@ -55,6 +55,26 @@ jobs:
           flutter-version: '3.50.3'
           channel: stable
           cache: true
+      - name: Restaurer la clé Android Debug
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: pyramidmails-android-debug-keystore-v1
+      - name: Créer la clé Android Debug si nécessaire
+        run: |
+          mkdir -p "$HOME/.android"
+          if ! keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias AndroidDebugKey >/dev/null 2>&1; then
+            rm -f "$HOME/.android/debug.keystore"
+            keytool -genkeypair -v -noprompt \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android \
+              -alias AndroidDebugKey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
       - name: Préparer Android
         run: |
           if [ ! -d android ]; then
@@ -69,17 +89,16 @@ jobs:
       - name: Générer le rapport de signature Android
         working-directory: android
         run: |
+          set -o pipefail
           ./gradlew signingReport --no-daemon | tee ../android-signing-report.txt
-          DEBUG_SHA1="$(awk '
-            /Variant: debug/ { in_debug=1; next }
-            /Variant:/ && in_debug { exit }
-            in_debug && /SHA1:/ { sub(/^.*SHA1:[[:space:]]*/, ""); print; exit }
-          ' ../android-signing-report.txt)"
+          DEBUG_SHA1="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias AndroidDebugKey -storepass android 2>&1 | sed -nE 's/^[[:space:]]*SHA1: (.*)$/\\1/p' | head -n 1 | tr -d '\\r')"
           if [ -z "$DEBUG_SHA1" ]; then
-            echo "Impossible de trouver la SHA-1 du variant debug."
+            echo "Impossible de lire la SHA-1 de la clé Android Debug."
             exit 1
           fi
-          printf '## Empreinte SHA-1 Android (debug)\n\nSHA1: %s\n\nPackage: com.pyramid.mails\n' "$DEBUG_SHA1" >> "$GITHUB_STEP_SUMMARY"
+          echo "CI_DEBUG_SHA1=$DEBUG_SHA1" >> "$GITHUB_ENV"
+          printf '\\nCI Android Debug SHA-1: %s\\n' "$DEBUG_SHA1" | tee -a ../android-signing-report.txt
+          printf '## Empreinte SHA-1 Android (debug)\\n\\nSHA1: %s\\n\\nPackage: com.pyramid.mails\\n' "$DEBUG_SHA1" >> "$GITHUB_STEP_SUMMARY"
       - name: Publier le rapport de signature
         uses: actions/upload-artifact@v4
         with:
@@ -88,6 +107,23 @@ jobs:
           if-no-files-found: error
       - name: Compiler l’APK
         run: flutter build apk --release
+      - name: Vérifier la signature de l’APK
+        run: |
+          APK_PATH="build/app/outputs/flutter-apk/app-release.apk"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "apksigner est introuvable dans le SDK Android."
+            exit 1
+          fi
+          APK_SHA1="$("$APKSIGNER" verify --print-certs "$APK_PATH" | awk -F': ' '/Signer #1 certificate SHA-1 digest/ { print toupper($2); exit }' | tr -d ':')"
+          EXPECTED_SHA1="$(printf '%s' "$CI_DEBUG_SHA1" | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          if [ -z "$APK_SHA1" ] || [ "$APK_SHA1" != "$EXPECTED_SHA1" ]; then
+            echo "La signature de l'APK ne correspond pas à la clé dont la SHA-1 a été publiée."
+            echo "SHA-1 attendue : $EXPECTED_SHA1"
+            echo "SHA-1 APK : $APK_SHA1"
+            exit 1
+          fi
+          echo "Signature APK vérifiée : $APK_SHA1"
       - uses: actions/upload-artifact@v4
         with:
           name: PyramidMail-Android
