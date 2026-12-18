@@ -79,8 +79,11 @@ workflows:
         script: dart run flutter_launcher_icons -f launcher_icons_ios.yaml
       - name: Build unsigned iOS package
         script: |
-          flutter build ios --release --no-codesign || true
           APP_PATH="build/ios/iphoneos/Runner.app"
+          if ! flutter build ios --release --no-codesign; then
+            echo "Flutter iOS build failed. Trying the Xcode fallback build."
+            rm -rf "$APP_PATH"
+          fi
 
           if [ ! -d "$APP_PATH" ]; then
             xcodebuild \

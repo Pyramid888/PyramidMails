@@ -4,12 +4,6 @@ on:
   push:
     branches: [main, master]
   workflow_dispatch:
-    inputs:
-      build_all:
-        description: "Compiler aussi les versions Windows et iOS"
-        required: false
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -222,8 +216,8 @@ jobs:
 
   windows:
     name: Windows Installer
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_all }}
     runs-on: windows-latest
+    timeout-minutes: 60
     needs: quality
     steps:
       - uses: actions/checkout@v4
@@ -306,8 +300,11 @@ jobs:
           dart run flutter_launcher_icons -f launcher_icons_ios.yaml
       - name: Compiler et archiver l’application iOS
         run: |
-          flutter build ios --release --no-codesign || true
           APP_PATH="build/ios/iphoneos/Runner.app"
+          if ! flutter build ios --release --no-codesign; then
+            echo "La commande Flutter iOS a échoué. Tentative de compilation de secours avec Xcode."
+            rm -rf "$APP_PATH"
+          fi
 
           if [ ! -d "$APP_PATH" ]; then
             xcodebuild \
