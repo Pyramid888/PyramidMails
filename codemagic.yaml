@@ -23,6 +23,8 @@ workflows:
     cache:
       cache_paths:
         - ~/.android/debug.keystore
+        - ~/.gradle/caches
+        - ~/.gradle/wrapper
     scripts:
       - *prepare_mobile
       - name: Generate Android launcher icons
@@ -46,7 +48,7 @@ workflows:
         script: |
           cd android
           set -o pipefail
-          ./gradlew signingReport --no-daemon | tee ../android-signing-report.txt
+          bash ../tool/gradle_retry.sh ../gradle-signing.log ./gradlew signingReport --no-daemon | tee ../android-signing-report.txt
           DEBUG_SHA1="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias AndroidDebugKey -storepass android 2>&1 | awk -F'SHA1: ' '/SHA1: / { print $2; exit }')"
           if [ -z "$DEBUG_SHA1" ]; then
             echo "Unable to read the Android debug keystore SHA-1 fingerprint."
@@ -56,10 +58,12 @@ workflows:
           echo "Android debug SHA-1: $DEBUG_SHA1"
       - name: Build APK
         script: |
-          flutter build apk --release
+          bash tool/gradle_retry.sh gradle-apk.log flutter build apk --release
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
       - android-signing-report.txt
+      - gradle-signing.log
+      - gradle-apk.log
 
   ios:
     name: PyramidMails iOS

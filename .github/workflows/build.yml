@@ -22,6 +22,7 @@ jobs:
   quality:
     name: Analyse et tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -43,6 +44,7 @@ jobs:
   android:
     name: Android APK
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     needs: quality
     steps:
       - uses: actions/checkout@v4
@@ -93,11 +95,20 @@ jobs:
           dart tool/decode_icon.dart
           flutter pub get
           dart run flutter_launcher_icons -f launcher_icons_android.yaml
+      - name: Mettre en cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-linux-flutter-3.50.3-${{ github.run_id }}
+          restore-keys: |
+            gradle-linux-flutter-3.50.3-
       - name: Générer le rapport de signature Android
         working-directory: android
         run: |
           set -o pipefail
-          ./gradlew signingReport --no-daemon | tee ../android-signing-report.txt
+          bash ../tool/gradle_retry.sh ../gradle-signing.log ./gradlew signingReport --no-daemon | tee ../android-signing-report.txt
           DEBUG_SHA1="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias AndroidDebugKey -storepass android 2>&1 | awk -F'SHA1: ' '/SHA1: / { print $2; exit }')"
           if [ -z "$DEBUG_SHA1" ]; then
             echo "Impossible de lire la SHA-1 de la clé Android Debug."
@@ -119,7 +130,7 @@ jobs:
           path: android-signing-report.txt
           if-no-files-found: error
       - name: Compiler l’APK
-        run: flutter build apk --release
+        run: bash tool/gradle_retry.sh gradle-apk.log flutter build apk --release
       - name: Vérifier l’APK et son certificat
         shell: bash
         run: |
@@ -200,6 +211,8 @@ jobs:
             apk-signing-report.txt
             apk-badging.txt
             apk-certificate.pem
+            gradle-signing.log
+            gradle-apk.log
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
