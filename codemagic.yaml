@@ -9,24 +9,37 @@ definitions:
         [ -d ios ] || cp -R /tmp/pyramidmail-platforms/ios ./ios
       fi
       dart tool/patch_platforms.dart
+      mkdir -p assets
+      dart tool/decode_icon.dart
       flutter pub get
 
 workflows:
   android:
-    name: PyramidMail Android
+    name: PyramidMails Android
     instance_type: mac_mini_m2
     max_build_duration: 45
     environment:
       flutter: stable
     scripts:
       - *prepare_mobile
+      - name: Generate Android signing report
+        script: |
+          cd android
+          ./gradlew signingReport --no-daemon | Tee-Object -FilePath ../android-signing-report.txt
+          $report = Get-Content ../android-signing-report.txt -Raw
+          if ($report -notmatch '(?s)Variant: debug.*?SHA1:\s*([A-Fa-f0-9:]+)') {
+            throw "Unable to find the debug SHA-1 fingerprint."
+          }
+          "Android debug SHA-1: $($Matches[1])"
       - name: Build APK
-        script: flutter build apk --release
+        script: |
+          flutter build apk --release
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
+      - android-signing-report.txt
 
   ios:
-    name: PyramidMail iOS
+    name: PyramidMails iOS
     instance_type: mac_mini_m2
     max_build_duration: 60
     environment:
@@ -58,28 +71,56 @@ workflows:
           test -d "$APP_PATH"
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/Runner.app
-          zip -qr PyramidMail-ios-unsigned.ipa Payload
+          zip -qr PyramidMails-ios-unsigned.ipa Payload
     artifacts:
-      - PyramidMail-ios-unsigned.ipa
+      - PyramidMails-ios-unsigned.ipa
 
   windows:
-    name: PyramidMail Windows
+    name: PyramidMails Windows Installer
     instance_type: windows_x2
-    max_build_duration: 45
+    max_build_duration: 60
     environment:
       flutter: stable
     scripts:
-      - name: Prepare project
+      - name: Prepare Windows project
         script: |
           if (-not (Test-Path windows)) {
-            flutter create --project-name pyramid_mail --org app.pyramid --platforms=windows $env:TEMP\pyramidmail-platforms
-            Copy-Item -Recurse $env:TEMP\pyramidmail-platforms\windows .\windows
+            flutter create --project-name pyramid_mail --org app.pyramid --platforms=windows "$env:TEMP\pyramidmail-platforms"
+            Copy-Item -Recurse "$env:TEMP\pyramidmail-platforms\windows" ".\windows"
           }
           dart tool/patch_platforms.dart
+          New-Item -ItemType Directory -Force -Path assets | Out-Null
+          dart tool/decode_icon.dart
           flutter pub get
-      - name: Build Windows
+          dart run flutter_launcher_icons
+      - name: Build Windows application
+        script: flutter build windows --release
+      - name: Install Inno Setup
+        script: choco install innosetup --yes --no-progress
+      - name: Package Windows installer
         script: |
-          flutter build windows --release
-          Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath PyramidMail-windows.zip -Force
+          $releaseDir = (Resolve-Path "build\windows\x64\runner\Release").Path
+          if (!(Test-Path (Join-Path $releaseDir "pyramid_mail.exe"))) {
+            throw "The Windows application executable was not produced."
+          }
+          $versionLine = Select-String -Path "pubspec.yaml" -Pattern '^version:' | Select-Object -First 1
+          if (!$versionLine) {
+            throw "Unable to determine the PyramidMails version."
+          }
+          $version = ($versionLine.Line -replace '^version:\s*', '').Trim().Split('+')[0]
+          $programFilesX86 = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFilesX86)
+          $iscc = Join-Path $programFilesX86 "Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) {
+            throw "Inno Setup compiler not found: $iscc"
+          }
+          $outputDir = Join-Path (Get-Location).Path "installer-output"
+          New-Item -ItemType Directory -Force -Path $outputDir | Out-Null
+          & $iscc "/O$outputDir" "/DAppVersion=$version" "/DSourceDir=$releaseDir" "installer/PyramidMail.iss"
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+          if (!(Test-Path (Join-Path $outputDir "PyramidMails-Setup.exe"))) {
+            throw "PyramidMails-Setup.exe was not generated."
+          }
     artifacts:
-      - PyramidMail-windows.zip
+      - installer-output/PyramidMails-Setup.exe

@@ -1,4 +1,4 @@
-#define MyAppName "PyramidMails"
+#define MyAppName "Mails"
 #define MyAppPublisher "Pyramid888"
 #define MyAppExeName "pyramid_mail.exe"
 
@@ -14,15 +14,16 @@
 AppId={{A4F86E8C-5E8B-4CE7-9DD9-51B4D9A77E42}
 AppName={#MyAppName}
 AppVersion={#AppVersion}
+AppVerName={#MyAppName} {#AppVersion}
 AppPublisher={#MyAppPublisher}
-DefaultDirName={autopf}\PyramidMail
+DefaultDirName={autopf}\PyramidMails
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 OutputDir=installer-output
-OutputBaseFilename=PyramidMail-Setup
+OutputBaseFilename=PyramidMails-Setup
 SetupLogging=yes
 WizardStyle=modern
 Compression=lzma2
@@ -32,7 +33,7 @@ CloseApplications=yes
 RestartApplications=yes
 
 [Tasks]
-Name: "desktopicon"; Description: "Créer un raccourci sur le Bureau"; GroupDescription: "Raccourcis supplémentaires :"; Flags: unchecked
+Name: "desktopicon"; Description: "Créer un raccourci sur le Bureau"; GroupDescription: "Raccourcis supplémentaires :"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
