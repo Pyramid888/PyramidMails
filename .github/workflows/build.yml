@@ -149,11 +149,11 @@ jobs:
 
           "$APKSIGNER" verify --verbose "$APK_PATH"
           CERT_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK_PATH" 2>&1)"
-          printf '%s\\n' "$CERT_OUTPUT" | tee apk-signing-report.txt
-          APK_SHA1="$(printf '%s\\n' "$CERT_OUTPUT" | sed -nE 's/.*certificate SHA-1 digest:[[:space:]]*([[:xdigit:]:]+).*/\\1/ip' | head -n 1 | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          printf '%s\n' "$CERT_OUTPUT" | tee apk-signing-report.txt
+          APK_SHA1="$(printf '%s\n' "$CERT_OUTPUT" | sed -nE 's/.*certificate SHA-1 digest:[[:space:]]*([[:xdigit:]:]+).*/\1/ip' | head -n 1 | tr -d ':' | tr '[:lower:]' '[:upper:]')"
           if [ -z "$APK_SHA1" ]; then
             PEM_OUTPUT="$("$APKSIGNER" verify --print-certs-pem "$APK_PATH" 2>&1)"
-            printf '%s\\n' "$PEM_OUTPUT" | sed -n '/-----BEGIN CERTIFICATE-----/,/-----END CERTIFICATE-----/p' > apk-certificate.pem
+            printf '%s\n' "$PEM_OUTPUT" | sed -n '/-----BEGIN CERTIFICATE-----/,/-----END CERTIFICATE-----/p' > apk-certificate.pem
             if [ -s apk-certificate.pem ]; then
               APK_SHA1="$(openssl x509 -in apk-certificate.pem -noout -fingerprint -sha1 | sed -E 's/^[^=]+=//' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
             fi
@@ -182,7 +182,7 @@ jobs:
             echo "aapt introuvable : vérification du package sautée." | tee -a apk-signing-report.txt
           fi
 
-          printf 'APK valide : %s octets\\nSHA-1 : %s\\nPackage : com.pyramid.mails\\n' "$APK_BYTES" "$APK_SHA1" | tee -a apk-signing-report.txt
+          printf 'APK valide : %s octets\nSHA-1 : %s\nPackage : com.pyramid.mails\n' "$APK_BYTES" "$APK_SHA1" | tee -a apk-signing-report.txt
           {
             echo "## Vérification de l'APK"
             echo
