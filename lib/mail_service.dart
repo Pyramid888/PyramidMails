@@ -56,8 +56,13 @@ class GmailOAuthService {
         'Cette méthode de connexion Google n’est pas disponible sur cette plateforme.',
       );
     }
-    if (Platform.isAndroid && googleAndroidOAuthClientId.isEmpty) {
-      throw const GmailOAuthException('Le client OAuth Android n’est pas configuré.');
+    if (Platform.isAndroid) {
+      throw const GmailOAuthException(
+        'Le client Android est intégré, mais le plugin Google Sign-In exige aussi un identifiant OAuth '
+        'de type Application Web comme serverClientId, ou un google-services.json contenant ce client Web. '
+        'L’identifiant Android natif ne peut pas le remplacer. Ajoutez ce client Web dans Google Cloud '
+        'pour activer la connexion Gmail sur Android.',
+      );
     }
     if (Platform.isIOS && googleIosOAuthClientId.isEmpty) {
       throw const GmailOAuthException('Le client OAuth iOS n’est pas configuré.');
