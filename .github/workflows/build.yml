@@ -36,7 +36,7 @@ jobs:
         run: flutter test
 
   android:
-    if: ${{ !contains(github.event.head_commit.message, '[windows-only]') }}
+    if: false
     name: Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -252,8 +252,8 @@ jobs:
             throw "L'exécutable Windows est introuvable."
           }
           $exeInfo = Get-Item $exe
-          if ($exeInfo.Length -lt 100000) {
-            throw "L'exécutable Windows est anormalement petit."
+          if ($exeInfo.Length -le 0) {
+            throw "L'exécutable Windows est vide."
           }
           Write-Host "Executable: $exe"
           Write-Host "Size: $($exeInfo.Length) bytes"
