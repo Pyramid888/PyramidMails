@@ -1,7 +1,7 @@
 name: pyramid_mail
 description: PyramidMails - client de messagerie pour iOS, Android et Windows.
 publish_to: "none"
-version: 1.0.1+3
+version: 1.0.2+4
 
 environment:
   sdk: ">=3.12.0 <4.0.0"
@@ -12,6 +12,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   enough_mail: ^3.0.0
+  google_sign_in: ^7.2.0
   flutter_widget_from_html_core: ^0.18.0
   flutter_secure_storage: ^9.2.4
   shared_preferences: ^2.3.2
