@@ -216,7 +216,7 @@ jobs:
           if-no-files-found: error
 
   windows:
-    name: Windows executable
+    name: Windows installer
     runs-on: windows-latest
     timeout-minutes: 60
     needs: quality
@@ -239,28 +239,45 @@ jobs:
           dart tool/decode_icon.dart
           flutter pub get
           dart run flutter_launcher_icons -f launcher_icons_windows.yaml
-      - name: Compiler Windows
+      - name: Compiler l’application Windows
         env:
           GOOGLE_WINDOWS_CLIENT_SECRET: ${{ secrets.GOOGLE_WINDOWS_CLIENT_SECRET }}
         run: flutter build windows --release --dart-define=GOOGLE_WINDOWS_CLIENT_SECRET=$env:GOOGLE_WINDOWS_CLIENT_SECRET
-      - name: Vérifier les fichiers Windows
+      - name: Créer l’installeur EXE
         shell: pwsh
         run: |
-          $releaseDir = (Resolve-Path "build/windows/x64/runner/Release").Path
-          $exe = Join-Path $releaseDir "pyramid_mail.exe"
-          if (!(Test-Path $exe)) {
-            throw "L'exécutable Windows est introuvable."
+          choco install innosetup --yes --no-progress
+          $releaseDir = "build/windows/x64/runner/Release"
+          $appExe = Join-Path $releaseDir "pyramid_mail.exe"
+          if (!(Test-Path $appExe) -or (Get-Item $appExe).Length -le 0) {
+            throw "L’application Windows n’a pas été compilée correctement."
           }
-          $exeInfo = Get-Item $exe
-          if ($exeInfo.Length -le 0) {
-            throw "L'exécutable Windows est vide."
+
+          $versionLine = Select-String -Path "pubspec.yaml" -Pattern '^version:\\s*([0-9]+\\.[0-9]+\\.[0-9]+)' | Select-Object -First 1
+          if (!$versionLine) {
+            throw "Impossible de lire la version dans pubspec.yaml."
           }
-          Write-Host "Executable: $exe"
-          Write-Host "Size: $($exeInfo.Length) bytes"
+          $appVersion = $versionLine.Matches[0].Groups[1].Value
+          $compiler = "C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe"
+          if (!(Test-Path $compiler)) {
+            throw "Le compilateur Inno Setup est introuvable après installation."
+          }
+
+          & $compiler "/DAppVersion=$appVersion" "windows/installer/PyramidMails.iss"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Inno Setup a échoué avec le code $LASTEXITCODE."
+          }
+
+          $installer = "build/installer/PyramidMails-Setup.exe"
+          if (!(Test-Path $installer) -or (Get-Item $installer).Length -lt 1000000) {
+            throw "L’installeur PyramidMails-Setup.exe est absent ou incomplet."
+          }
+          Write-Host "Installer generated: $installer"
+          Write-Host "Size: $((Get-Item $installer).Length) bytes"
       - uses: actions/upload-artifact@v4
         with:
-          name: PyramidMails-Windows
-          path: build/windows/x64/runner/Release/
+          name: PyramidMails-Windows-Installer
+          path: build/installer/PyramidMails-Setup.exe
           if-no-files-found: error
 
   ios:
