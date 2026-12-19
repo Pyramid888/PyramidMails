@@ -11,6 +11,7 @@ class AccountConfig {
     required this.smtpSsl,
     String? username,
     this.providerId = 'other',
+    this.useOAuth = false,
   }) : username = (username == null || username.trim().isEmpty) ? email : username.trim();
 
   final String email;
@@ -18,6 +19,7 @@ class AccountConfig {
   final String displayName;
   final String username;
   final String providerId;
+  final bool useOAuth;
   final String imapHost;
   final int imapPort;
   final bool imapSsl;
@@ -31,6 +33,7 @@ class AccountConfig {
         'displayName': displayName,
         'username': username,
         'providerId': providerId,
+        'useOAuth': useOAuth,
         'imapHost': imapHost,
         'imapPort': imapPort,
         'imapSsl': imapSsl,
@@ -45,6 +48,7 @@ class AccountConfig {
         displayName: (j['displayName'] as String?) ?? '',
         username: j['username'] as String?,
         providerId: (j['providerId'] as String?) ?? 'other',
+        useOAuth: (j['useOAuth'] as bool?) ?? false,
         imapHost: j['imapHost'] as String,
         imapPort: j['imapPort'] as int,
         imapSsl: j['imapSsl'] as bool,
