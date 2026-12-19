@@ -22,7 +22,16 @@ Le fichier `pyramid_mail.exe` du dossier de compilation n’est pas autonome : i
 
 Pour certains services, le mot de passe habituel ne fonctionne pas : il faut créer un mot de passe d’application depuis les paramètres du compte. Le lien d’aide correspondant est affiché pendant la connexion.
 
-**Gmail :** Google recommande « Se connecter avec Google » (OAuth2). Cette connexion n’est pas encore intégrée. Un mot de passe d’application peut fonctionner si la validation en deux étapes est activée, mais Google ne garantit pas cette méthode pour tous les comptes.
+**Gmail :** choisissez **Gmail**, puis appuyez sur **Continuer avec Google** sur Android ou iOS. PyramidMails utilise OAuth 2.0 et XOAUTH2 pour la réception IMAP et l’envoi SMTP. Un mot de passe d’application reste proposé comme solution de remplacement lorsque Google l’autorise.
+
+Pour activer OAuth dans les compilations GitHub Actions, ajoutez ces variables dans **Settings > Secrets and variables > Actions > Variables** :
+
+- `GOOGLE_WEB_CLIENT_ID` : identifiant du client OAuth de type **Application Web**.
+- `GOOGLE_IOS_CLIENT_ID` : identifiant du client OAuth de type **iOS**.
+
+Dans Google Cloud Console, le client Android doit être associé au package `com.pyramid.mails` et à la SHA-1 du certificat de l’APK. Le client iOS doit utiliser l’identifiant d’application `com.pyramid.mails`. Ajoutez le scope Gmail `https://mail.google.com/` à l’écran de consentement et votre adresse Google comme utilisateur de test tant que l’application est en mode test. Le client secret Web ne doit pas être intégré à l’application.
+
+Pour Codemagic, définissez également les variables d’environnement `GOOGLE_WEB_CLIENT_ID` et `GOOGLE_IOS_CLIENT_ID` dans les paramètres de l’environnement de build.
 
 ## Fournisseurs disponibles
 
