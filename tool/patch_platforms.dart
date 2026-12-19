@@ -157,10 +157,8 @@ void main() {
     }
   }
 
-  final googleIosClientId =
-      Platform.environment['GOOGLE_IOS_CLIENT_ID']?.trim() ?? '';
-  final googleWebClientId =
-      Platform.environment['GOOGLE_WEB_CLIENT_ID']?.trim() ?? '';
+  const googleIosClientId =
+      '340611064076-29ode0goers2nh91fkekf40it6ia5e83.apps.googleusercontent.com';
 
   updateFile('ios/Runner/Info.plist', (source) {
     var updated = source.replaceAllMapped(
@@ -175,9 +173,6 @@ void main() {
             'com.googleusercontent.apps.${googleIosClientId.substring(0, googleIosClientId.length - suffix.length)}';
         updated = _appendURLScheme(updated, reversedClientId);
       }
-    }
-    if (googleWebClientId.isNotEmpty) {
-      updated = _setPlistString(updated, 'GIDServerClientID', googleWebClientId);
     }
     return updated;
   });
