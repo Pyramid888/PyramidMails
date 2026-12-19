@@ -26,7 +26,7 @@ Pour certains services, le mot de passe habituel ne fonctionne pas : il faut cr�
 
 Les identifiants OAuth Android, iOS et Windows fournis sont intégrés dans le code. Dans Google Cloud Console, le client Android doit être associé au package `com.pyramid.mails` et à la SHA-1 du certificat de l’APK. Le client iOS doit utiliser l’identifiant d’application `com.pyramid.mails`, et le client Windows doit être de type **Application de bureau**. Activez le scope Gmail `https://mail.google.com/` sur l’écran de consentement et ajoutez les comptes de test tant que l’application est en mode test.
 
-**Configuration Android supplémentaire :** le plugin Google Sign-In nécessite également un identifiant OAuth de type **Application Web** comme `serverClientId`, ou un fichier `google-services.json` contenant un client Web. Le client Android natif seul ne suffit pas. Cet identifiant Web n’a pas encore été fourni. Aucun secret privé n’est nécessaire dans le code pour le flux Windows, qui utilise PKCE.
+**Configuration Android :** le client OAuth de type **Application Web** fourni est intégré dans le code et transmis comme `serverClientId` à Google Sign-In. Le client Android natif reste associé au package `com.pyramid.mails` et à la SHA-1 du certificat de l’APK. Le client iOS utilise le bundle ID `com.pyramid.mails`. Le client Windows utilise le flux de bureau avec PKCE ; aucun secret privé n’est intégré à l’application.
 
 ## Fournisseurs disponibles
 
