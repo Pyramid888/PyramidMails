@@ -34,6 +34,7 @@ void main() {
       username: 'personne@example.com',
       providerId: 'gmail',
       useOAuth: true,
+      oauthRefreshToken: 'refresh-token-test',
       imapHost: 'imap.gmail.com',
       imapPort: 993,
       imapSsl: true,
@@ -48,6 +49,7 @@ void main() {
     expect(restored.username, account.username);
     expect(restored.providerId, account.providerId);
     expect(restored.useOAuth, isTrue);
+    expect(restored.oauthRefreshToken, 'refresh-token-test');
     expect(restored.imapHost, account.imapHost);
     expect(restored.imapPort, account.imapPort);
     expect(restored.smtpHost, account.smtpHost);
