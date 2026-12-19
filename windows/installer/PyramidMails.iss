@@ -20,7 +20,6 @@ ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 OutputDir=..\..\build\installer
 OutputBaseFilename=PyramidMails-Setup
-SetupIconFile=..\..\assets\app_icon.ico
 UninstallDisplayIcon={app}\{#AppExeName}
 Compression=lzma2
 SolidCompression=yes
