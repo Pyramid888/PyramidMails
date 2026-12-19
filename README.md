@@ -22,16 +22,11 @@ Le fichier `pyramid_mail.exe` du dossier de compilation n’est pas autonome : i
 
 Pour certains services, le mot de passe habituel ne fonctionne pas : il faut créer un mot de passe d’application depuis les paramètres du compte. Le lien d’aide correspondant est affiché pendant la connexion.
 
-**Gmail :** choisissez **Gmail**, puis appuyez sur **Continuer avec Google** sur Android ou iOS. PyramidMails utilise OAuth 2.0 et XOAUTH2 pour la réception IMAP et l’envoi SMTP. Un mot de passe d’application reste proposé comme solution de remplacement lorsque Google l’autorise.
+**Gmail :** choisissez **Gmail**, puis appuyez sur **Continuer avec Google** sur Android, iOS ou Windows. PyramidMails utilise OAuth 2.0 et XOAUTH2 pour la réception IMAP et l’envoi SMTP. Sur Windows, la connexion ouvre le navigateur par défaut, revient dans l’application via une adresse locale temporaire et conserve un jeton de renouvellement dans le stockage sécurisé.
 
-Pour activer OAuth dans les compilations GitHub Actions, ajoutez ces variables dans **Settings > Secrets and variables > Actions > Variables** :
+Les identifiants OAuth Android, iOS et Windows fournis sont intégrés dans le code. Dans Google Cloud Console, le client Android doit être associé au package `com.pyramid.mails` et à la SHA-1 du certificat de l’APK. Le client iOS doit utiliser l’identifiant d’application `com.pyramid.mails`, et le client Windows doit être de type **Application de bureau**. Activez le scope Gmail `https://mail.google.com/` sur l’écran de consentement et ajoutez les comptes de test tant que l’application est en mode test.
 
-- `GOOGLE_WEB_CLIENT_ID` : identifiant du client OAuth de type **Application Web**.
-- `GOOGLE_IOS_CLIENT_ID` : identifiant du client OAuth de type **iOS**.
-
-Dans Google Cloud Console, le client Android doit être associé au package `com.pyramid.mails` et à la SHA-1 du certificat de l’APK. Le client iOS doit utiliser l’identifiant d’application `com.pyramid.mails`. Ajoutez le scope Gmail `https://mail.google.com/` à l’écran de consentement et votre adresse Google comme utilisateur de test tant que l’application est en mode test. Le client secret Web ne doit pas être intégré à l’application.
-
-Pour Codemagic, définissez également les variables d’environnement `GOOGLE_WEB_CLIENT_ID` et `GOOGLE_IOS_CLIENT_ID` dans les paramètres de l’environnement de build.
+**Configuration Android supplémentaire :** le plugin Google Sign-In nécessite également un identifiant OAuth de type **Application Web** comme `serverClientId`, ou un fichier `google-services.json` contenant un client Web. Le client Android natif seul ne suffit pas. Cet identifiant Web n’a pas encore été fourni. Aucun secret privé n’est nécessaire dans le code pour le flux Windows, qui utilise PKCE.
 
 ## Fournisseurs disponibles
 
