@@ -230,9 +230,18 @@ jobs:
       - name: Préparer Windows
         shell: bash
         run: |
-          if [ ! -d windows ]; then
+          if [ ! -f windows/CMakeLists.txt ] || [ ! -f windows/runner/CMakeLists.txt ]; then
+            mkdir -p "$RUNNER_TEMP/pyramidmails-installer"
+            if [ -f windows/installer/PyramidMails.iss ]; then
+              cp windows/installer/PyramidMails.iss "$RUNNER_TEMP/pyramidmails-installer/PyramidMails.iss"
+            fi
+            rm -rf windows
             flutter create --project-name pyramid_mail --org app.pyramid --platforms=windows "$RUNNER_TEMP/scaffold"
             cp -R "$RUNNER_TEMP/scaffold/windows" ./windows
+            if [ -f "$RUNNER_TEMP/pyramidmails-installer/PyramidMails.iss" ]; then
+              mkdir -p windows/installer
+              cp "$RUNNER_TEMP/pyramidmails-installer/PyramidMails.iss" windows/installer/PyramidMails.iss
+            fi
           fi
           dart tool/patch_platforms.dart
           mkdir -p assets
