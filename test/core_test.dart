@@ -32,8 +32,9 @@ void main() {
       password: 'mot-de-passe-test',
       displayName: 'Personne',
       username: 'personne@example.com',
-      providerId: 'other',
-      imapHost: 'imap.example.com',
+      providerId: 'gmail',
+      useOAuth: true,
+      imapHost: 'imap.gmail.com',
       imapPort: 993,
       imapSsl: true,
       smtpHost: 'smtp.example.com',
@@ -46,6 +47,7 @@ void main() {
     expect(restored.email, account.email);
     expect(restored.username, account.username);
     expect(restored.providerId, account.providerId);
+    expect(restored.useOAuth, isTrue);
     expect(restored.imapHost, account.imapHost);
     expect(restored.imapPort, account.imapPort);
     expect(restored.smtpHost, account.smtpHost);
