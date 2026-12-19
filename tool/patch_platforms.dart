@@ -164,7 +164,7 @@ void main() {
 
   updateFile('ios/Runner/Info.plist', (source) {
     var updated = source.replaceAllMapped(
-      RegExp(r'(<key>(?:CFBundleDisplayName|CFBundleName)</key>\\s*<string>)[^<]*'),
+      RegExp(r'(<key>(?:CFBundleDisplayName|CFBundleName)</key>\s*<string>)[^<]*'),
       (match) => match[1]! + 'Mails',
     );
     if (googleIosClientId.isNotEmpty) {
