@@ -2,8 +2,172 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:enough_mail/enough_mail.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import 'models.dart';
+
+const List<String> gmailOAuthScopes = <String>['https://mail.google.com/'];
+
+class GmailOAuthException implements Exception {
+  const GmailOAuthException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+class GmailOAuthIdentity {
+  const GmailOAuthIdentity({
+    required this.email,
+    required this.displayName,
+  });
+
+  final String email;
+  final String displayName;
+}
+
+class GmailOAuthService {
+  GmailOAuthService._();
+
+  static final GmailOAuthService instance = GmailOAuthService._();
+  static const String _webClientId =
+      String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
+  static const String _iosClientId =
+      String.fromEnvironment('GOOGLE_IOS_CLIENT_ID');
+
+  final GoogleSignIn _signIn = GoogleSignIn.instance;
+  bool _initialized = false;
+  Future<void>? _initializing;
+  GoogleSignInAccount? _currentUser;
+
+  Future<void> _ensureInitialized() async {
+    if (!Platform.isAndroid && !Platform.isIOS) {
+      throw const GmailOAuthException(
+        'La connexion Gmail avec Google est disponible dans cette version sur Android et iOS. '
+        'Sur Windows, utilisez un autre fournisseur ou un mot de passe d’application si Google l’autorise.',
+      );
+    }
+    if (_webClientId.trim().isEmpty) {
+      throw const GmailOAuthException(
+        'La configuration Google manque : ajoutez la variable GOOGLE_WEB_CLIENT_ID aux variables de compilation.',
+      );
+    }
+    if (Platform.isIOS && _iosClientId.trim().isEmpty) {
+      throw const GmailOAuthException(
+        'La configuration iOS manque : ajoutez la variable GOOGLE_IOS_CLIENT_ID aux variables de compilation.',
+      );
+    }
+    if (_initialized) return;
+    final pending = _initializing;
+    if (pending != null) {
+      await pending;
+      return;
+    }
+
+    final future = _initialize();
+    _initializing = future;
+    try {
+      await future;
+    } catch (_) {
+      _initializing = null;
+      rethrow;
+    }
+  }
+
+  Future<void> _initialize() async {
+    await _signIn.initialize(
+      clientId: Platform.isIOS ? _iosClientId.trim() : null,
+      serverClientId: _webClientId.trim(),
+    );
+    _initialized = true;
+    final restore = _signIn.attemptLightweightAuthentication();
+    if (restore != null) {
+      try {
+        _currentUser = await restore;
+      } catch (_) {
+        _currentUser = null;
+      }
+    }
+  }
+
+  Future<GmailOAuthIdentity> signIn() async {
+    await _ensureInitialized();
+    if (!_signIn.supportsAuthenticate()) {
+      throw const GmailOAuthException(
+        'Cette plateforme ne prend pas en charge la fenêtre de connexion Google intégrée.',
+      );
+    }
+    try {
+      final user = await _signIn.authenticate(scopeHint: gmailOAuthScopes);
+      final authorization =
+          await user.authorizationClient.authorizeScopes(gmailOAuthScopes);
+      if (authorization.accessToken.isEmpty) {
+        throw const GmailOAuthException(
+          'Google n’a pas fourni de jeton d’accès Gmail.',
+        );
+      }
+      _currentUser = user;
+      return GmailOAuthIdentity(
+        email: user.email,
+        displayName: (user.displayName ?? '').trim(),
+      );
+    } on GmailOAuthException {
+      rethrow;
+    } catch (error) {
+      final details = error.toString();
+      final normalized = details.toLowerCase();
+      if (normalized.contains('cancel') || normalized.contains('sign_in_canceled')) {
+        throw const GmailOAuthException('La connexion Google a été annulée.');
+      }
+      throw GmailOAuthException(
+        'La connexion Google a échoué. Vérifiez les identifiants OAuth, le consentement Gmail et la liste des utilisateurs de test dans Google Cloud. Détail : $details',
+      );
+    }
+  }
+
+  Future<String> accessTokenFor(String email) async {
+    await _ensureInitialized();
+    var user = _currentUser;
+    if (user == null) {
+      final restore = _signIn.attemptLightweightAuthentication();
+      if (restore != null) {
+        try {
+          user = await restore;
+          _currentUser = user;
+        } catch (_) {
+          user = null;
+        }
+      }
+    }
+    if (user == null) {
+      throw const GmailOAuthException(
+        'La session Google n’est plus disponible. Ouvrez « Ajouter un compte » > « Gmail » > « Continuer avec Google » pour reconnecter cette boîte.',
+      );
+    }
+    if (user.email.toLowerCase() != email.toLowerCase()) {
+      throw GmailOAuthException(
+        'Le compte Google connecté (${user.email}) ne correspond pas à $email. Reconnectez la bonne adresse depuis « Ajouter un compte » > « Gmail ».',
+      );
+    }
+    try {
+      final authorization =
+          await user.authorizationClient.authorizationForScopes(gmailOAuthScopes);
+      if (authorization == null || authorization.accessToken.isEmpty) {
+        throw const GmailOAuthException(
+          'Google demande une nouvelle autorisation. Reconnectez cette boîte depuis « Ajouter un compte » > « Gmail » > « Continuer avec Google ».',
+        );
+      }
+      return authorization.accessToken;
+    } on GmailOAuthException {
+      rethrow;
+    } catch (error) {
+      throw GmailOAuthException(
+        'Impossible de renouveler l’autorisation Gmail sans intervention. Reconnectez le compte avec Google. Détail : $error',
+      );
+    }
+  }
+}
 
 class PyramidMailException implements Exception {
   PyramidMailException(this.message);
@@ -40,7 +204,12 @@ class MailService {
       if (!account.imapSsl) {
         await client.startTls().timeout(_connectionTimeout);
       }
-      await client.login(account.username, account.password).timeout(_connectionTimeout);
+      if (account.useOAuth) {
+        final accessToken = await GmailOAuthService.instance.accessTokenFor(account.email);
+        await client.authenticateWithOAuth2(account.username, accessToken).timeout(_connectionTimeout);
+      } else {
+        await client.login(account.username, account.password).timeout(_connectionTimeout);
+      }
       return client;
     } catch (_) {
       try {
@@ -60,10 +229,15 @@ class MailService {
       if (!account.smtpSsl) {
         await client.startTls().timeout(_connectionTimeout);
       }
-      try {
-        await client.authenticate(account.username, account.password, AuthMechanism.plain).timeout(_connectionTimeout);
-      } on SmtpException {
-        await client.authenticate(account.username, account.password, AuthMechanism.login).timeout(_connectionTimeout);
+      if (account.useOAuth) {
+        final accessToken = await GmailOAuthService.instance.accessTokenFor(account.email);
+        await client.authenticate(account.username, accessToken, AuthMechanism.xoauth2).timeout(_connectionTimeout);
+      } else {
+        try {
+          await client.authenticate(account.username, account.password, AuthMechanism.plain).timeout(_connectionTimeout);
+        } on SmtpException {
+          await client.authenticate(account.username, account.password, AuthMechanism.login).timeout(_connectionTimeout);
+        }
       }
       return client;
     } catch (_) {
@@ -149,6 +323,7 @@ class MailService {
 
   static String explain(Object error) {
     if (error is PyramidMailException) return error.message;
+    if (error is GmailOAuthException) return error.message;
 
     final raw = error.toString();
     final normalized = raw.toLowerCase();
@@ -205,10 +380,10 @@ class MailService {
     _imap = await _openImap(account);
   }
 
-  Future<void> close() async {
+  Future<void> _disconnect({bool clearAccount = true}) async {
     final client = _imap;
     _imap = null;
-    _account = null;
+    if (clearAccount) _account = null;
     if (client == null) return;
 
     try {
@@ -218,6 +393,8 @@ class MailService {
       await client.disconnect().timeout(_connectionTimeout);
     } catch (_) {}
   }
+
+  Future<void> close() => _disconnect();
 
   Future<T> _run<T>(
     Future<T> Function(ImapClient client) operation, {
@@ -252,7 +429,7 @@ class MailService {
       if (!retryOnConnectionError || !_isConnectionError(error)) {
         rethrow;
       }
-      await close();
+      await _disconnect(clearAccount: false);
       _imap = await _openImap(account);
       return await operation(_imap!).timeout(_operationTimeout);
     }
