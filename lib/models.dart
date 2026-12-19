@@ -12,6 +12,7 @@ class AccountConfig {
     String? username,
     this.providerId = 'other',
     this.useOAuth = false,
+    this.oauthRefreshToken = '',
   }) : username = (username == null || username.trim().isEmpty) ? email : username.trim();
 
   final String email;
@@ -20,6 +21,7 @@ class AccountConfig {
   final String username;
   final String providerId;
   final bool useOAuth;
+  final String oauthRefreshToken;
   final String imapHost;
   final int imapPort;
   final bool imapSsl;
@@ -34,6 +36,7 @@ class AccountConfig {
         'username': username,
         'providerId': providerId,
         'useOAuth': useOAuth,
+        'oauthRefreshToken': oauthRefreshToken,
         'imapHost': imapHost,
         'imapPort': imapPort,
         'imapSsl': imapSsl,
@@ -49,6 +52,7 @@ class AccountConfig {
         username: j['username'] as String?,
         providerId: (j['providerId'] as String?) ?? 'other',
         useOAuth: (j['useOAuth'] as bool?) ?? false,
+        oauthRefreshToken: (j['oauthRefreshToken'] as String?) ?? '',
         imapHost: j['imapHost'] as String,
         imapPort: j['imapPort'] as int,
         imapSsl: j['imapSsl'] as bool,
