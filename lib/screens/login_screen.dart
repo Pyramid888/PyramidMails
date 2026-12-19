@@ -137,6 +137,7 @@ class _LoginScreenState extends State<LoginScreen> {
         username: identity.email,
         providerId: 'gmail',
         useOAuth: true,
+        oauthRefreshToken: identity.refreshToken,
         imapHost: 'imap.gmail.com',
         imapPort: 993,
         imapSsl: true,
@@ -237,7 +238,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               if (p.id == 'gmail') ...[
                 const SizedBox(height: 12),
-                if (Platform.isAndroid || Platform.isIOS)
+                if (Platform.isAndroid || Platform.isIOS || Platform.isWindows)
                   SizedBox(
                     height: 52,
                     child: OutlinedButton.icon(
@@ -259,8 +260,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   )
                 else
                   Text(
-                    'La connexion Google intégrée est disponible sur Android et iOS. '
-                    'Sur Windows, utilisez un mot de passe d’application si Google l’autorise.',
+                    'La connexion Google intégrée est disponible sur Android, iOS et Windows. ',
                     style: TextStyle(color: scheme.onSurfaceVariant),
                   ),
                 const SizedBox(height: 12),
