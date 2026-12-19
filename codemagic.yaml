@@ -58,7 +58,7 @@ workflows:
           echo "Android debug SHA-1: $DEBUG_SHA1"
       - name: Build APK
         script: |
-          bash tool/gradle_retry.sh gradle-apk.log flutter build apk --release --dart-define=GOOGLE_WEB_CLIENT_ID="$GOOGLE_WEB_CLIENT_ID" --dart-define=GOOGLE_IOS_CLIENT_ID="$GOOGLE_IOS_CLIENT_ID"
+          bash tool/gradle_retry.sh gradle-apk.log flutter build apk --release
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
       - android-signing-report.txt
@@ -80,7 +80,7 @@ workflows:
       - name: Build unsigned iOS package
         script: |
           APP_PATH="build/ios/iphoneos/Runner.app"
-          if ! flutter build ios --release --no-codesign --dart-define=GOOGLE_WEB_CLIENT_ID="$GOOGLE_WEB_CLIENT_ID" --dart-define=GOOGLE_IOS_CLIENT_ID="$GOOGLE_IOS_CLIENT_ID"; then
+          if ! flutter build ios --release --no-codesign; then
             echo "Flutter iOS build failed. Trying the Xcode fallback build."
             rm -rf "$APP_PATH"
           fi
