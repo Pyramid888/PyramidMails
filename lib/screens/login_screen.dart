@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -118,6 +120,41 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _connectGmail() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final identity = await GmailOAuthService.instance.signIn();
+      final displayName = identity.displayName.isEmpty
+          ? identity.email.split('@').first
+          : identity.displayName;
+      final account = AccountConfig(
+        email: identity.email,
+        password: '',
+        displayName: displayName,
+        username: identity.email,
+        providerId: 'gmail',
+        useOAuth: true,
+        imapHost: 'imap.gmail.com',
+        imapPort: 993,
+        imapSsl: true,
+        smtpHost: 'smtp.gmail.com',
+        smtpPort: 465,
+        smtpSsl: true,
+      );
+      await MailService.testConnection(account);
+      await AppState.instance.addAccount(account);
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    } catch (error) {
+      if (mounted) setState(() => _error = MailService.explain(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _submit() async {
     if (p.requiresOAuth) {
       setState(() => _error = 'Ce compte nécessite une connexion OAuth2, qui n’est pas encore disponible.');
@@ -198,6 +235,41 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                 ]),
               ),
+              if (p.id == 'gmail') ...[
+                const SizedBox(height: 12),
+                if (Platform.isAndroid || Platform.isIOS)
+                  SizedBox(
+                    height: 52,
+                    child: OutlinedButton.icon(
+                      onPressed: _busy ? null : _connectGmail,
+                      icon: _busy
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.account_circle_rounded),
+                      label: const Text('Continuer avec Google'),
+                      style: OutlinedButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(26),
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  Text(
+                    'La connexion Google intégrée est disponible sur Android et iOS. '
+                    'Sur Windows, utilisez un mot de passe d’application si Google l’autorise.',
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  ),
+                const SizedBox(height: 12),
+                const Divider(),
+                const Center(
+                  child: Text('Connexion alternative avec un mot de passe d’application'),
+                ),
+                const SizedBox(height: 8),
+              ],
               if (p.requiresOAuth) ...[
                 const SizedBox(height: 12),
                 Container(
