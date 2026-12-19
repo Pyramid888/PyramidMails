@@ -1,12 +1,23 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:enough_mail/enough_mail.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:crypto/crypto.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'models.dart';
 
 const List<String> gmailOAuthScopes = <String>['https://mail.google.com/'];
+
+const String googleAndroidOAuthClientId =
+    '340611064076-qchue4lqddnu1gar6rs5not2a3ktf53h.apps.googleusercontent.com';
+const String googleWindowsOAuthClientId =
+    '340611064076-umain2ib6jh031e6pboo4oppsc32mnp7.apps.googleusercontent.com';
+const String googleIosOAuthClientId =
+    '340611064076-29ode0goers2nh91fkekf40it6ia5e83.apps.googleusercontent.com';
 
 class GmailOAuthException implements Exception {
   const GmailOAuthException(this.message);
@@ -21,51 +32,45 @@ class GmailOAuthIdentity {
   const GmailOAuthIdentity({
     required this.email,
     required this.displayName,
+    this.refreshToken = '',
   });
 
   final String email;
   final String displayName;
+  final String refreshToken;
 }
 
 class GmailOAuthService {
   GmailOAuthService._();
 
   static final GmailOAuthService instance = GmailOAuthService._();
-  static const String _webClientId =
-      String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
-  static const String _iosClientId =
-      String.fromEnvironment('GOOGLE_IOS_CLIENT_ID');
 
   final GoogleSignIn _signIn = GoogleSignIn.instance;
   bool _initialized = false;
   Future<void>? _initializing;
   GoogleSignInAccount? _currentUser;
 
-  Future<void> _ensureInitialized() async {
+  Future<void> _ensureMobileInitialized() async {
     if (!Platform.isAndroid && !Platform.isIOS) {
       throw const GmailOAuthException(
-        'La connexion Gmail avec Google est disponible dans cette version sur Android et iOS. '
-        'Sur Windows, utilisez un autre fournisseur ou un mot de passe d’application si Google l’autorise.',
+        'Cette méthode de connexion Google n’est pas disponible sur cette plateforme.',
       );
     }
-    if (_webClientId.trim().isEmpty) {
-      throw const GmailOAuthException(
-        'La configuration Google manque : ajoutez la variable GOOGLE_WEB_CLIENT_ID aux variables de compilation.',
-      );
+    if (Platform.isAndroid && googleAndroidOAuthClientId.isEmpty) {
+      throw const GmailOAuthException('Le client OAuth Android n’est pas configuré.');
     }
-    if (Platform.isIOS && _iosClientId.trim().isEmpty) {
-      throw const GmailOAuthException(
-        'La configuration iOS manque : ajoutez la variable GOOGLE_IOS_CLIENT_ID aux variables de compilation.',
-      );
+    if (Platform.isIOS && googleIosOAuthClientId.isEmpty) {
+      throw const GmailOAuthException('Le client OAuth iOS n’est pas configuré.');
     }
     if (_initialized) return;
+
     final pending = _initializing;
     if (pending != null) {
       await pending;
       return;
     }
 
-    final future = _initialize();
+    final future = _initializeMobile();
     _initializing = future;
     try {
       await future;
@@ -75,11 +80,15 @@ class GmailOAuthService {
     }
   }
 
-  Future<void> _initialize() async {
-    await _signIn.initialize(
-      clientId: Platform.isIOS ? _iosClientId.trim() : null,
-      serverClientId: _webClientId.trim(),
-    );
+  Future<void> _initializeMobile() async {
+    // Android identifies this native OAuth client from the application ID and
+    // signing certificate registered in Google Cloud; it is not a server client ID.
+    if (Platform.isIOS) {
+      await _signIn.initialize(clientId: googleIosOAuthClientId);
+    } else {
+      await _signIn.initialize();
+    }
+
     _initialized = true;
     final restore = _signIn.attemptLightweightAuthentication();
     if (restore != null) {
@@ -92,12 +101,15 @@ class GmailOAuthService {
   }
 
   Future<GmailOAuthIdentity> signIn() async {
-    await _ensureInitialized();
+    if (Platform.isWindows) return _signInWindows();
+    await _ensureMobileInitialized();
+
     if (!_signIn.supportsAuthenticate()) {
       throw const GmailOAuthException(
-        'Cette plateforme ne prend pas en charge la fenêtre de connexion Google intégrée.',
+        'La fenêtre de connexion Google native n’est pas disponible sur cette plateforme.',
       );
     }
+
     try {
       final user = await _signIn.authenticate(scopeHint: gmailOAuthScopes);
       final authorization =
@@ -121,13 +133,246 @@ class GmailOAuthService {
         throw const GmailOAuthException('La connexion Google a été annulée.');
       }
       throw GmailOAuthException(
-        'La connexion Google a échoué. Vérifiez les identifiants OAuth, le consentement Gmail et la liste des utilisateurs de test dans Google Cloud. Détail : $details',
+        'La connexion Google a échoué. Vérifiez le client OAuth mobile, le package Android, '
+        'la SHA-1 et l’écran de consentement Google. Détail : $details',
       );
     }
   }
 
-  Future<String> accessTokenFor(String email) async {
-    await _ensureInitialized();
+  Future<GmailOAuthIdentity> _signInWindows() async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final redirectUri = Uri(
+      scheme: 'http',
+      host: '127.0.0.1',
+      port: server.port,
+    );
+    final verifier = _randomUrlSafe(64);
+    final challenge = base64Url
+        .encode(sha256.convert(utf8.encode(verifier)).bytes)
+        .replaceAll('=', '');
+    final state = _randomUrlSafe(48);
+
+    final authUri = Uri.https(
+      'accounts.google.com',
+      '/o/oauth2/v2/auth',
+      {
+        'client_id': googleWindowsOAuthClientId,
+        'redirect_uri': redirectUri.toString(),
+        'response_type': 'code',
+        'scope': 'openid email profile https://mail.google.com/',
+        'access_type': 'offline',
+        'prompt': 'consent',
+        'state': state,
+        'code_challenge': challenge,
+        'code_challenge_method': 'S256',
+      },
+    );
+
+    try {
+      final callback = server.first.timeout(const Duration(minutes: 3));
+      final launched = await launchUrl(
+        authUri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched) {
+        throw const GmailOAuthException(
+          'Impossible d’ouvrir le navigateur pour la connexion Google.',
+        );
+      }
+
+      final request = await callback;
+      final remoteAddress = request.connectionInfo?.remoteAddress;
+      if (remoteAddress == null || !remoteAddress.isLoopback) {
+        request.response.statusCode = HttpStatus.forbidden;
+        request.response.write('Connexion refusée.');
+        await request.response.close();
+        throw const GmailOAuthException(
+          'La réponse OAuth ne provient pas de la connexion locale attendue.',
+        );
+      }
+
+      final parameters = request.uri.queryParameters;
+      if (parameters['state'] != state) {
+        request.response.statusCode = HttpStatus.badRequest;
+        request.response.write('État OAuth invalide. Revenez dans PyramidMails.');
+        await request.response.close();
+        throw const GmailOAuthException(
+          'La vérification de sécurité de Google a échoué. Recommencez la connexion.',
+        );
+      }
+
+      final authorizationError = parameters['error'];
+      if (authorizationError != null) {
+        request.response.statusCode = HttpStatus.ok;
+        request.response.headers.contentType = ContentType.html;
+        request.response.write(
+          '<!doctype html><html><meta charset="utf-8"><title>PyramidMails</title>'
+          '<body><h2>Connexion Google non terminée</h2>'
+          '<p>Vous pouvez fermer cette fenêtre et revenir dans PyramidMails.</p></body></html>',
+        );
+        await request.response.close();
+        throw GmailOAuthException(
+          authorizationError == 'access_denied'
+              ? 'La demande d’accès Gmail a été refusée.'
+              : 'Google a interrompu la connexion : $authorizationError',
+        );
+      }
+
+      final code = parameters['code'];
+      if (code == null || code.isEmpty) {
+        request.response.statusCode = HttpStatus.badRequest;
+        request.response.write('Code de connexion absent.');
+        await request.response.close();
+        throw const GmailOAuthException(
+          'Google n’a pas renvoyé le code de connexion attendu.',
+        );
+      }
+
+      request.response.statusCode = HttpStatus.ok;
+      request.response.headers.contentType = ContentType.html;
+      request.response.headers.set('X-Content-Type-Options', 'nosniff');
+      request.response.write(
+        '<!doctype html><html><meta charset="utf-8"><title>PyramidMails</title>'
+        '<body><h2>Connexion réussie</h2>'
+        '<p>Vous pouvez fermer cette fenêtre et revenir dans PyramidMails.</p></body></html>',
+      );
+      await request.response.close();
+
+      final tokens = await _postGoogleToken({
+        'client_id': googleWindowsOAuthClientId,
+        'code': code,
+        'code_verifier': verifier,
+        'grant_type': 'authorization_code',
+        'redirect_uri': redirectUri.toString(),
+      });
+
+      final accessToken = tokens['access_token'] as String?;
+      final refreshToken = tokens['refresh_token'] as String?;
+      if (accessToken == null || accessToken.isEmpty ||
+          refreshToken == null || refreshToken.isEmpty) {
+        throw const GmailOAuthException(
+          'Google n’a pas renvoyé les jetons nécessaires à la connexion de bureau. '
+          'Vérifiez que le client Windows est de type Application de bureau.',
+        );
+      }
+
+      final profile = await _getGoogleProfile(accessToken);
+      final email = (profile['email'] as String? ?? '').trim();
+      if (email.isEmpty) {
+        throw const GmailOAuthException(
+          'Google n’a pas renvoyé l’adresse du compte connecté.',
+        );
+      }
+
+      return GmailOAuthIdentity(
+        email: email,
+        displayName: (profile['name'] as String? ?? '').trim(),
+        refreshToken: refreshToken,
+      );
+    } on TimeoutException {
+      throw const GmailOAuthException(
+        'La connexion Google a expiré. Relancez-la et terminez l’autorisation dans le navigateur.',
+      );
+    } on GmailOAuthException {
+      rethrow;
+    } catch (error) {
+      throw GmailOAuthException(
+        'La connexion Google sur Windows a échoué. Vérifiez que le client Windows est de type '
+        'Application de bureau et que le flux OAuth local est autorisé. Détail : $error',
+      );
+    } finally {
+      await server.close(force: true);
+    }
+  }
+
+  String _randomUrlSafe(int length) {
+    const alphabet =
+        'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
+    final random = Random.secure();
+    return List<String>.generate(
+      length,
+      (_) => alphabet[random.nextInt(alphabet.length)],
+      growable: false,
+    ).join();
+  }
+
+  Future<Map<String, dynamic>> _postGoogleToken(
+    Map<String, String> parameters,
+  ) async {
+    final client = HttpClient();
+    try {
+      final request = await client.postUrl(
+        Uri.https('oauth2.googleapis.com', '/token'),
+      );
+      request.headers.contentType = ContentType(
+        'application',
+        'x-www-form-urlencoded',
+        charset: 'utf-8',
+      );
+      request.write(Uri(queryParameters: parameters).query);
+      final response = await request.close();
+      final body = await response.transform(utf8.decoder).join();
+      final decoded = jsonDecode(body);
+      if (decoded is! Map) {
+        throw const GmailOAuthException('Réponse OAuth Google invalide.');
+      }
+      final data = Map<String, dynamic>.from(decoded);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final description = data['error_description'] ?? data['error'] ?? 'erreur inconnue';
+        throw GmailOAuthException('Google a refusé le jeton : $description');
+      }
+      return data;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<Map<String, dynamic>> _getGoogleProfile(String accessToken) async {
+    final client = HttpClient();
+    try {
+      final request = await client.getUrl(
+        Uri.https('openidconnect.googleapis.com', '/v1/userinfo'),
+      );
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $accessToken');
+      final response = await request.close();
+      final body = await response.transform(utf8.decoder).join();
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw GmailOAuthException(
+          'Impossible de lire le profil Google : $body',
+        );
+      }
+      final decoded = jsonDecode(body);
+      if (decoded is! Map) {
+        throw const GmailOAuthException('Profil Google invalide.');
+      }
+      return Map<String, dynamic>.from(decoded);
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<String> accessTokenFor(AccountConfig account) async {
+    if (Platform.isWindows) {
+      if (account.oauthRefreshToken.isEmpty) {
+        throw const GmailOAuthException(
+          'Le jeton de renouvellement Google est absent. Reconnectez ce compte Gmail.',
+        );
+      }
+      final tokens = await _postGoogleToken({
+        'client_id': googleWindowsOAuthClientId,
+        'refresh_token': account.oauthRefreshToken,
+        'grant_type': 'refresh_token',
+      });
+      final token = tokens['access_token'] as String?;
+      if (token == null || token.isEmpty) {
+        throw const GmailOAuthException(
+          'Google n’a pas renouvelé le jeton Gmail. Reconnectez ce compte.',
+        );
+      }
+      return token;
+    }
+
+    await _ensureMobileInitialized();
     var user = _currentUser;
     if (user == null) {
       final restore = _signIn.attemptLightweightAuthentication();
@@ -145,9 +390,10 @@ class GmailOAuthService {
         'La session Google n’est plus disponible. Ouvrez « Ajouter un compte » > « Gmail » > « Continuer avec Google » pour reconnecter cette boîte.',
       );
     }
-    if (user.email.toLowerCase() != email.toLowerCase()) {
+    if (user.email.toLowerCase() != account.email.toLowerCase()) {
       throw GmailOAuthException(
-        'Le compte Google connecté (${user.email}) ne correspond pas à $email. Reconnectez la bonne adresse depuis « Ajouter un compte » > « Gmail ».',
+        'Le compte Google connecté (${user.email}) ne correspond pas à ${account.email}. '
+        'Reconnectez la bonne adresse depuis « Ajouter un compte » > « Gmail ».',
       );
     }
     try {
@@ -205,7 +451,7 @@ class MailService {
         await client.startTls().timeout(_connectionTimeout);
       }
       if (account.useOAuth) {
-        final accessToken = await GmailOAuthService.instance.accessTokenFor(account.email);
+        final accessToken = await GmailOAuthService.instance.accessTokenFor(account);
         await client.authenticateWithOAuth2(account.username, accessToken).timeout(_connectionTimeout);
       } else {
         await client.login(account.username, account.password).timeout(_connectionTimeout);
