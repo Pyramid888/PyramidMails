@@ -18,6 +18,8 @@ const String googleWebOAuthClientId =
     '340611064076-k3hs5viqvm51onnhs2qr85r5hjbus66o.apps.googleusercontent.com';
 const String googleWindowsOAuthClientId =
     '340611064076-umain2ib6jh031e6pboo4oppsc32mnp7.apps.googleusercontent.com';
+const String googleWindowsOAuthClientSecret =
+    String.fromEnvironment('GOOGLE_WINDOWS_CLIENT_SECRET');
 const String googleIosOAuthClientId =
     '340611064076-29ode0goers2nh91fkekf40it6ia5e83.apps.googleusercontent.com';
 
@@ -138,6 +140,11 @@ class GmailOAuthService {
   }
 
   Future<GmailOAuthIdentity> _signInWindows() async {
+    if (googleWindowsOAuthClientSecret.isEmpty) {
+      throw const GmailOAuthException(
+        'La connexion Google Windows n’est pas configurée. Ajoutez le secret GOOGLE_WINDOWS_CLIENT_SECRET dans les secrets GitHub Actions, puis reconstruisez l’installateur.',
+      );
+    }
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final redirectUri = Uri(
       scheme: 'http',
@@ -238,6 +245,7 @@ class GmailOAuthService {
 
       final tokens = await _postGoogleToken({
         'client_id': googleWindowsOAuthClientId,
+        'client_secret': googleWindowsOAuthClientSecret,
         'code': code,
         'code_verifier': verifier,
         'grant_type': 'authorization_code',
@@ -358,6 +366,7 @@ class GmailOAuthService {
       }
       final tokens = await _postGoogleToken({
         'client_id': googleWindowsOAuthClientId,
+        'client_secret': googleWindowsOAuthClientSecret,
         'refresh_token': account.oauthRefreshToken,
         'grant_type': 'refresh_token',
       });
