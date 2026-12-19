@@ -481,7 +481,7 @@ class MailService {
         await client.startTls().timeout(_connectionTimeout);
       }
       if (account.useOAuth) {
-        final accessToken = await GmailOAuthService.instance.accessTokenFor(account.email);
+        final accessToken = await GmailOAuthService.instance.accessTokenFor(account);
         await client.authenticate(account.username, accessToken, AuthMechanism.xoauth2).timeout(_connectionTimeout);
       } else {
         try {
