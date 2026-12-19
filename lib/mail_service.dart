@@ -14,6 +14,8 @@ const List<String> gmailOAuthScopes = <String>['https://mail.google.com/'];
 
 const String googleAndroidOAuthClientId =
     '340611064076-qchue4lqddnu1gar6rs5not2a3ktf53h.apps.googleusercontent.com';
+const String googleWebOAuthClientId =
+    '340611064076-k3hs5viqvm51onnhs2qr85r5hjbus66o.apps.googleusercontent.com';
 const String googleWindowsOAuthClientId =
     '340611064076-umain2ib6jh031e6pboo4oppsc32mnp7.apps.googleusercontent.com';
 const String googleIosOAuthClientId =
@@ -56,14 +58,6 @@ class GmailOAuthService {
         'Cette méthode de connexion Google n’est pas disponible sur cette plateforme.',
       );
     }
-    if (Platform.isAndroid) {
-      throw const GmailOAuthException(
-        'Le client Android est intégré, mais le plugin Google Sign-In exige aussi un identifiant OAuth '
-        'de type Application Web comme serverClientId, ou un google-services.json contenant ce client Web. '
-        'L’identifiant Android natif ne peut pas le remplacer. Ajoutez ce client Web dans Google Cloud '
-        'pour activer la connexion Gmail sur Android.',
-      );
-    }
     if (Platform.isIOS && googleIosOAuthClientId.isEmpty) {
       throw const GmailOAuthException('Le client OAuth iOS n’est pas configuré.');
     }
@@ -86,13 +80,12 @@ class GmailOAuthService {
   }
 
   Future<void> _initializeMobile() async {
-    // Android identifies this native OAuth client from the application ID and
-    // signing certificate registered in Google Cloud; it is not a server client ID.
-    if (Platform.isIOS) {
-      await _signIn.initialize(clientId: googleIosOAuthClientId);
-    } else {
-      await _signIn.initialize();
-    }
+    // Android is matched by package name and signing SHA-1. The Web client
+    // is required separately as serverClientId by google_sign_in on Android.
+    await _signIn.initialize(
+      clientId: Platform.isIOS ? googleIosOAuthClientId : null,
+      serverClientId: googleWebOAuthClientId,
+    );
 
     _initialized = true;
     final restore = _signIn.attemptLightweightAuthentication();
