@@ -9,8 +9,10 @@ class AppState extends ChangeNotifier {
   AppState._();
   static final AppState instance = AppState._();
 
-  static const _kAccounts = 'pyramidmail.accounts.v1';
-  static const _kActive = 'pyramidmail.active.v1';
+  static const _kAccounts = 'strassemail.accounts.v1';
+  static const _kActive = 'strassemail.active.v1';
+  static const _kLegacyAccounts = 'pyramidmail.accounts.v1';
+  static const _kLegacyActive = 'pyramidmail.active.v1';
   final FlutterSecureStorage _storage = const FlutterSecureStorage();
 
   List<AccountConfig> accounts = [];
@@ -26,13 +28,24 @@ class AppState extends ChangeNotifier {
 
   Future<void> load() async {
     try {
-      final raw = await _storage.read(key: _kAccounts);
+      final currentRaw = await _storage.read(key: _kAccounts);
+      final raw = currentRaw ?? await _storage.read(key: _kLegacyAccounts);
       if (raw != null) {
         accounts = (jsonDecode(raw) as List)
             .map((e) => AccountConfig.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList();
+        if (currentRaw == null) {
+          await _storage.write(key: _kAccounts, value: raw);
+        }
       }
+
       _activeEmail = await _storage.read(key: _kActive);
+      if (_activeEmail == null) {
+        _activeEmail = await _storage.read(key: _kLegacyActive);
+        if (_activeEmail != null) {
+          await _storage.write(key: _kActive, value: _activeEmail);
+        }
+      }
     } catch (_) {
       accounts = [];
     }
