@@ -4,7 +4,7 @@
 
 #define AppName "Mails"
 #define AppPublisher "Pyramid888"
-#define AppExeName "pyramid_mail.exe"
+#define AppExeName "strasse_mail.exe"
 
 [Setup]
 AppId={{A4F5C86D-9E31-4A76-B8C2-7D4B2D3F9A11}
@@ -12,14 +12,14 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher={#AppPublisher}
-DefaultDirName={localappdata}\Programs\PyramidMails
+DefaultDirName={localappdata}\Programs\StrasseMails
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 OutputDir=..\..\build\installer
-OutputBaseFilename=PyramidMails-Setup
+OutputBaseFilename=StrasseMails-Setup
 UninstallDisplayIcon={app}\{#AppExeName}
 Compression=lzma2
 SolidCompression=yes

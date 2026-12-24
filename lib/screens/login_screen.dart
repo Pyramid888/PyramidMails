@@ -171,13 +171,13 @@ class _LoginScreenState extends State<LoginScreen> {
         final found = await MailService.autodetect(
             email: _email.text.trim(), password: _password.text, displayName: _name.text.trim());
         if (found == null) {
-          throw PyramidMailException('Autodétection impossible. Renseignez les serveurs IMAP/SMTP manuellement.');
+          throw StrasseMailException('Autodétection impossible. Renseignez les serveurs IMAP/SMTP manuellement.');
         }
         if (mounted) setState(() => _apply(found));
       }
       final cfg = _build();
       if (cfg.imapHost.isEmpty || cfg.smtpHost.isEmpty) {
-        throw PyramidMailException('Les serveurs IMAP et SMTP sont obligatoires.');
+        throw StrasseMailException('Les serveurs IMAP et SMTP sont obligatoires.');
       }
       await MailService.testConnection(cfg);
       await AppState.instance.addAccount(cfg);

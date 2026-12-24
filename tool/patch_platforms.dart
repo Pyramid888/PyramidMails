@@ -93,7 +93,7 @@ String _appendURLScheme(String source, String scheme) {
 
 void main() {
   updateFile('windows/runner/main.cpp', (source) {
-    return source.replaceAll('L"pyramid_mail"', 'L"Mails"');
+    return source.replaceAll('L"strasse_mail"', 'L"Mails"');
   });
 
   updateFile('android/app/src/main/AndroidManifest.xml', (source) {

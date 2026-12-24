@@ -46,7 +46,7 @@ const List<MailProvider> kProviders = [
     smtpHost: 'smtp.gmail.com',
     domains: ['gmail.com', 'googlemail.com'],
     passwordUrl: 'https://myaccount.google.com/apppasswords',
-    passwordHelp: 'Utilisez « Continuer avec Google » pour autoriser PyramidMails à accéder à votre boîte Gmail avec OAuth 2.0. Un mot de passe d’application reste disponible comme méthode alternative lorsque Google l’autorise.',
+    passwordHelp: 'Utilisez « Continuer avec Google » pour autoriser StrasseMails à accéder à votre boîte Gmail avec OAuth 2.0. Un mot de passe d’application reste disponible comme méthode alternative lorsque Google l’autorise.',
   ),
   MailProvider(
     id: 'icloud',
@@ -263,7 +263,7 @@ const List<MailProvider> kProviders = [
     name: 'Autre fournisseur',
     icon: Icons.settings_ethernet_rounded,
     color: Color(0xFF5E6672),
-    passwordHelp: 'PyramidMail essaie de trouver automatiquement les serveurs de votre fournisseur. Vous pouvez aussi saisir les paramètres IMAP et SMTP manuellement.',
+    passwordHelp: 'StrasseMail essaie de trouver automatiquement les serveurs de votre fournisseur. Vous pouvez aussi saisir les paramètres IMAP et SMTP manuellement.',
   ),
 ];
 

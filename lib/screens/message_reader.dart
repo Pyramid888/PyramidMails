@@ -186,7 +186,7 @@ class _MessageReaderState extends State<MessageReader> {
           createdAt: DateTime.now(),
           dueDate: dueDate,
           source: {
-            'app': 'pyramidmail',
+            'app': 'strassemail',
             'account': widget.account.email,
             'mailbox': widget.mailbox.path,
             'uid': header.uid,

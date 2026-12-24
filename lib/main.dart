@@ -13,7 +13,7 @@ import 'theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('fr_FR');
-  runApp(const PyramidMailApp());
+  runApp(const StrasseMailApp());
 }
 
 class _AppScrollBehavior extends MaterialScrollBehavior {
@@ -26,8 +26,8 @@ class _AppScrollBehavior extends MaterialScrollBehavior {
       };
 }
 
-class PyramidMailApp extends StatelessWidget {
-  const PyramidMailApp({super.key});
+class StrasseMailApp extends StatelessWidget {
+  const StrasseMailApp({super.key});
 
   @override
   Widget build(BuildContext context) {

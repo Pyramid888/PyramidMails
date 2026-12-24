@@ -64,7 +64,7 @@ class _InboxScreenState extends State<InboxScreen> {
     try {
       await _svc.connect(widget.account);
       final boxes = await _svc.listMailboxes();
-      if (boxes.isEmpty) throw PyramidMailException('Aucun dossier trouvé sur ce compte.');
+      if (boxes.isEmpty) throw StrasseMailException('Aucun dossier trouvé sur ce compte.');
       if (!mounted) return;
       _boxes = boxes;
       _box = boxes.firstWhere((b) => b.isInbox, orElse: () => boxes.first);

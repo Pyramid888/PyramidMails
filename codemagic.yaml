@@ -4,9 +4,9 @@ definitions:
     script: |
       set -e
       if [ ! -d android ] || [ ! -d ios ]; then
-        flutter create --project-name pyramid_mail --org app.pyramid --platforms=android,ios /tmp/pyramidmail-platforms
-        [ -d android ] || cp -R /tmp/pyramidmail-platforms/android ./android
-        [ -d ios ] || cp -R /tmp/pyramidmail-platforms/ios ./ios
+        flutter create --project-name strasse_mail --org app.pyramid --platforms=android,ios /tmp/strassemail-platforms
+        [ -d android ] || cp -R /tmp/strassemail-platforms/android ./android
+        [ -d ios ] || cp -R /tmp/strassemail-platforms/ios ./ios
       fi
       dart tool/patch_platforms.dart
       mkdir -p assets
@@ -15,7 +15,7 @@ definitions:
 
 workflows:
   android:
-    name: PyramidMails Android
+    name: StrasseMails Android
     instance_type: mac_mini_m2
     max_build_duration: 45
     environment:
@@ -66,7 +66,7 @@ workflows:
       - gradle-apk.log
 
   ios:
-    name: PyramidMails iOS
+    name: StrasseMails iOS
     instance_type: mac_mini_m2
     max_build_duration: 60
     environment:
@@ -103,12 +103,12 @@ workflows:
           test -d "$APP_PATH"
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/Runner.app
-          zip -qr PyramidMails-ios-unsigned.ipa Payload
+          zip -qr StrasseMails-ios-unsigned.ipa Payload
     artifacts:
-      - PyramidMails-ios-unsigned.ipa
+      - StrasseMails-ios-unsigned.ipa
 
   windows:
-    name: PyramidMails Windows Installer
+    name: StrasseMails Windows Installer
     instance_type: windows_x2
     max_build_duration: 60
     environment:
@@ -117,8 +117,8 @@ workflows:
       - name: Prepare Windows project
         script: |
           if (-not (Test-Path windows)) {
-            flutter create --project-name pyramid_mail --org app.pyramid --platforms=windows "$env:TEMP\pyramidmail-platforms"
-            Copy-Item -Recurse "$env:TEMP\pyramidmail-platforms\windows" ".\windows"
+            flutter create --project-name strasse_mail --org app.pyramid --platforms=windows "$env:TEMP\strassemail-platforms"
+            Copy-Item -Recurse "$env:TEMP\strassemail-platforms\windows" ".\windows"
           }
           dart tool/patch_platforms.dart
           New-Item -ItemType Directory -Force -Path assets | Out-Null
@@ -132,12 +132,12 @@ workflows:
       - name: Package Windows installer
         script: |
           $releaseDir = (Resolve-Path "build\windows\x64\runner\Release").Path
-          if (!(Test-Path (Join-Path $releaseDir "pyramid_mail.exe"))) {
+          if (!(Test-Path (Join-Path $releaseDir "strasse_mail.exe"))) {
             throw "The Windows application executable was not produced."
           }
           $versionLine = Select-String -Path "pubspec.yaml" -Pattern '^version:' | Select-Object -First 1
           if (!$versionLine) {
-            throw "Unable to determine the PyramidMails version."
+            throw "Unable to determine the StrasseMails version."
           }
           $version = ($versionLine.Line -replace '^version:\s*', '').Trim().Split('+')[0]
           $programFilesX86 = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFilesX86)
@@ -147,12 +147,12 @@ workflows:
           }
           $outputDir = Join-Path (Get-Location).Path "installer-output"
           New-Item -ItemType Directory -Force -Path $outputDir | Out-Null
-          & $iscc "/O$outputDir" "/DAppVersion=$version" "/DSourceDir=$releaseDir" "installer/PyramidMail.iss"
+          & $iscc "/O$outputDir" "/DAppVersion=$version" "/DSourceDir=$releaseDir" "installer/StrasseMail.iss"
           if ($LASTEXITCODE -ne 0) {
             exit $LASTEXITCODE
           }
-          if (!(Test-Path (Join-Path $outputDir "PyramidMails-Setup.exe"))) {
-            throw "PyramidMails-Setup.exe was not generated."
+          if (!(Test-Path (Join-Path $outputDir "StrasseMails-Setup.exe"))) {
+            throw "StrasseMails-Setup.exe was not generated."
           }
     artifacts:
-      - installer-output/PyramidMails-Setup.exe
+      - installer-output/StrasseMails-Setup.exe

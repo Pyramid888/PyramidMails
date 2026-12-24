@@ -199,7 +199,7 @@ class GmailOAuthService {
       final parameters = request.uri.queryParameters;
       if (parameters['state'] != state) {
         request.response.statusCode = HttpStatus.badRequest;
-        request.response.write('État OAuth invalide. Revenez dans PyramidMails.');
+        request.response.write('État OAuth invalide. Revenez dans StrasseMails.');
         await request.response.close();
         throw const GmailOAuthException(
           'La vérification de sécurité de Google a échoué. Recommencez la connexion.',
@@ -211,9 +211,9 @@ class GmailOAuthService {
         request.response.statusCode = HttpStatus.ok;
         request.response.headers.contentType = ContentType.html;
         request.response.write(
-          '<!doctype html><html><meta charset="utf-8"><title>PyramidMails</title>'
+          '<!doctype html><html><meta charset="utf-8"><title>StrasseMails</title>'
           '<body><h2>Connexion Google non terminée</h2>'
-          '<p>Vous pouvez fermer cette fenêtre et revenir dans PyramidMails.</p></body></html>',
+          '<p>Vous pouvez fermer cette fenêtre et revenir dans StrasseMails.</p></body></html>',
         );
         await request.response.close();
         throw GmailOAuthException(
@@ -237,9 +237,9 @@ class GmailOAuthService {
       request.response.headers.contentType = ContentType.html;
       request.response.headers.set('X-Content-Type-Options', 'nosniff');
       request.response.write(
-        '<!doctype html><html><meta charset="utf-8"><title>PyramidMails</title>'
+        '<!doctype html><html><meta charset="utf-8"><title>StrasseMails</title>'
         '<body><h2>Connexion réussie</h2>'
-        '<p>Vous pouvez fermer cette fenêtre et revenir dans PyramidMails.</p></body></html>',
+        '<p>Vous pouvez fermer cette fenêtre et revenir dans StrasseMails.</p></body></html>',
       );
       await request.response.close();
 
@@ -422,8 +422,8 @@ class GmailOAuthService {
   }
 }
 
-class PyramidMailException implements Exception {
-  PyramidMailException(this.message);
+class StrasseMailException implements Exception {
+  StrasseMailException(this.message);
 
   final String message;
 
@@ -473,7 +473,7 @@ class MailService {
   }
 
   static Future<SmtpClient> _openSmtp(AccountConfig account) async {
-    final client = SmtpClient('pyramidmail.local', isLogEnabled: false);
+    final client = SmtpClient('strassemail.local', isLogEnabled: false);
     try {
       await client
           .connectToServer(account.smtpHost, account.smtpPort, isSecure: account.smtpSsl)
@@ -506,7 +506,7 @@ class MailService {
     try {
       imap = await _openImap(account);
     } catch (error) {
-      throw PyramidMailException(
+      throw StrasseMailException(
         'Réception (IMAP ${account.imapHost}:${account.imapPort}) : ${explain(error)}',
       );
     }
@@ -522,7 +522,7 @@ class MailService {
     try {
       smtp = await _openSmtp(account);
     } catch (error) {
-      throw PyramidMailException(
+      throw StrasseMailException(
         'Envoi (SMTP ${account.smtpHost}:${account.smtpPort}) : ${explain(error)}',
       );
     }
@@ -546,7 +546,7 @@ class MailService {
     ).timeout(const Duration(seconds: 30));
     if (discovered == null) return null;
     if (discovered.isFromInsecureSource) {
-      throw PyramidMailException(
+      throw StrasseMailException(
         'Les paramètres détectés proviennent d’une source non sécurisée. '
         'Saisissez les serveurs indiqués par votre fournisseur.',
       );
@@ -575,7 +575,7 @@ class MailService {
   }
 
   static String explain(Object error) {
-    if (error is PyramidMailException) return error.message;
+    if (error is StrasseMailException) return error.message;
     if (error is GmailOAuthException) return error.message;
 
     final raw = error.toString();
@@ -672,7 +672,7 @@ class MailService {
   }) async {
     final account = _account;
     if (account == null) {
-      throw PyramidMailException('Aucun compte actif.');
+      throw StrasseMailException('Aucun compte actif.');
     }
 
     try {
@@ -739,11 +739,11 @@ class MailService {
         } else if (sequence != null) {
           result = await client.fetchMessage(sequence, 'BODY.PEEK[]');
         } else {
-          throw PyramidMailException('Message introuvable.');
+          throw StrasseMailException('Message introuvable.');
         }
 
         if (result.messages.isEmpty) {
-          throw PyramidMailException('Ce message est introuvable ou a été supprimé.');
+          throw StrasseMailException('Ce message est introuvable ou a été supprimé.');
         }
 
         if (!header.isSeen && uid != null) {
@@ -767,7 +767,7 @@ class MailService {
   }) async {
     final account = _account;
     if (account == null) {
-      throw PyramidMailException('Aucun compte actif.');
+      throw StrasseMailException('Aucun compte actif.');
     }
 
     final from = MailAddress(account.displayName, account.email);

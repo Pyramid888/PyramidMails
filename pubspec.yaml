@@ -1,5 +1,5 @@
-name: pyramid_mail
-description: PyramidMails - client de messagerie pour iOS, Android et Windows.
+name: strasse_mail
+description: StrasseMails - client de messagerie pour iOS, Android et Windows.
 publish_to: "none"
 version: 1.0.2+4
 

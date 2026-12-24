@@ -1,4 +1,4 @@
-name: Build PyramidMail
+name: Build StrasseMail
 
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pyramidmail-main-installer
+  group: strassemail-main-installer
   cancel-in-progress: true
 
 jobs:
@@ -57,7 +57,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
-          key: pyramidmails-android-debug-keystore-v1
+          key: strassemails-android-debug-keystore-v1
       - name: Créer la clé Android Debug si nécessaire
         run: |
           mkdir -p "$HOME/.android"
@@ -78,11 +78,11 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ~/.android/debug.keystore
-          key: pyramidmails-android-debug-keystore-v1
+          key: strassemails-android-debug-keystore-v1
       - name: Préparer Android
         run: |
           if [ ! -d android ]; then
-            flutter create --project-name pyramid_mail --org app.pyramid --platforms=android "$RUNNER_TEMP/scaffold"
+            flutter create --project-name strasse_mail --org app.pyramid --platforms=android "$RUNNER_TEMP/scaffold"
             cp -R "$RUNNER_TEMP/scaffold/android" ./android
           fi
           dart tool/patch_platforms.dart
@@ -121,7 +121,7 @@ jobs:
       - name: Publier le rapport de signature
         uses: actions/upload-artifact@v4
         with:
-          name: PyramidMails-Android-Signing-Report
+          name: StrasseMails-Android-Signing-Report
           path: android-signing-report.txt
           if-no-files-found: error
       - name: Compiler l’APK
@@ -200,7 +200,7 @@ jobs:
       - name: Publier le rapport de vérification APK
         uses: actions/upload-artifact@v4
         with:
-          name: PyramidMails-Android-Verification
+          name: StrasseMails-Android-Verification
           path: |
             android-signing-report.txt
             apk-signing-report.txt
@@ -211,7 +211,7 @@ jobs:
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
-          name: PyramidMail-Android
+          name: StrasseMail-Android
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
 
@@ -231,16 +231,16 @@ jobs:
         shell: bash
         run: |
           if [ ! -f windows/CMakeLists.txt ] || [ ! -f windows/runner/CMakeLists.txt ]; then
-            mkdir -p "$RUNNER_TEMP/pyramidmails-installer"
-            if [ -f windows/installer/PyramidMails.iss ]; then
-              cp windows/installer/PyramidMails.iss "$RUNNER_TEMP/pyramidmails-installer/PyramidMails.iss"
+            mkdir -p "$RUNNER_TEMP/strassemails-installer"
+            if [ -f windows/installer/StrasseMails.iss ]; then
+              cp windows/installer/StrasseMails.iss "$RUNNER_TEMP/strassemails-installer/StrasseMails.iss"
             fi
             rm -rf windows
-            flutter create --project-name pyramid_mail --org app.pyramid --platforms=windows "$RUNNER_TEMP/scaffold"
+            flutter create --project-name strasse_mail --org app.pyramid --platforms=windows "$RUNNER_TEMP/scaffold"
             cp -R "$RUNNER_TEMP/scaffold/windows" ./windows
-            if [ -f "$RUNNER_TEMP/pyramidmails-installer/PyramidMails.iss" ]; then
+            if [ -f "$RUNNER_TEMP/strassemails-installer/StrasseMails.iss" ]; then
               mkdir -p windows/installer
-              cp "$RUNNER_TEMP/pyramidmails-installer/PyramidMails.iss" windows/installer/PyramidMails.iss
+              cp "$RUNNER_TEMP/strassemails-installer/StrasseMails.iss" windows/installer/StrasseMails.iss
             fi
           fi
           dart tool/patch_platforms.dart
@@ -257,7 +257,7 @@ jobs:
         run: |
           choco install innosetup --yes --no-progress
           $releaseDir = "build/windows/x64/runner/Release"
-          $appExe = Join-Path $releaseDir "pyramid_mail.exe"
+          $appExe = Join-Path $releaseDir "strasse_mail.exe"
           if (!(Test-Path $appExe) -or (Get-Item $appExe).Length -le 0) {
             throw "L’application Windows n’a pas été compilée correctement."
           }
@@ -272,21 +272,21 @@ jobs:
             throw "Le compilateur Inno Setup est introuvable après installation."
           }
 
-          & $compiler "/DAppVersion=$appVersion" "windows/installer/PyramidMails.iss"
+          & $compiler "/DAppVersion=$appVersion" "windows/installer/StrasseMails.iss"
           if ($LASTEXITCODE -ne 0) {
             throw "Inno Setup a échoué avec le code $LASTEXITCODE."
           }
 
-          $installer = "build/installer/PyramidMails-Setup.exe"
+          $installer = "build/installer/StrasseMails-Setup.exe"
           if (!(Test-Path $installer) -or (Get-Item $installer).Length -lt 1000000) {
-            throw "L’installeur PyramidMails-Setup.exe est absent ou incomplet."
+            throw "L’installeur StrasseMails-Setup.exe est absent ou incomplet."
           }
           Write-Host "Installer generated: $installer"
           Write-Host "Size: $((Get-Item $installer).Length) bytes"
       - uses: actions/upload-artifact@v4
         with:
-          name: PyramidMails-Windows-Installer
-          path: build/installer/PyramidMails-Setup.exe
+          name: StrasseMails-Windows-Installer
+          path: build/installer/StrasseMails-Setup.exe
           if-no-files-found: error
 
   ios:
@@ -304,7 +304,7 @@ jobs:
       - name: Préparer iOS
         run: |
           if [ ! -d ios ]; then
-            flutter create --project-name pyramid_mail --org app.pyramid --platforms=ios "$RUNNER_TEMP/scaffold"
+            flutter create --project-name strasse_mail --org app.pyramid --platforms=ios "$RUNNER_TEMP/scaffold"
             cp -R "$RUNNER_TEMP/scaffold/ios" ./ios
           fi
           dart tool/patch_platforms.dart
@@ -342,9 +342,9 @@ jobs:
 
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/Runner.app
-          zip -qr PyramidMail-ios-unsigned.ipa Payload
+          zip -qr StrasseMail-ios-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: PyramidMail-iOS-Unsigned
-          path: PyramidMail-ios-unsigned.ipa
+          name: StrasseMail-iOS-Unsigned
+          path: StrasseMail-ios-unsigned.ipa
           if-no-files-found: error

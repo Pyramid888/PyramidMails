@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pyramid_mail/models.dart';
-import 'package:pyramid_mail/providers.dart';
+import 'package:strasse_mail/models.dart';
+import 'package:strasse_mail/providers.dart';
 
 void main() {
   group('Fournisseurs', () {

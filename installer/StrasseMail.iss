@@ -1,6 +1,6 @@
 #define MyAppName "Mails"
 #define MyAppPublisher "Pyramid888"
-#define MyAppExeName "pyramid_mail.exe"
+#define MyAppExeName "strasse_mail.exe"
 
 #ifndef AppVersion
   #define AppVersion "1.0.0"
@@ -16,14 +16,14 @@ AppName={#MyAppName}
 AppVersion={#AppVersion}
 AppVerName={#MyAppName} {#AppVersion}
 AppPublisher={#MyAppPublisher}
-DefaultDirName={autopf}\PyramidMails
+DefaultDirName={autopf}\StrasseMails
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 OutputDir=installer-output
-OutputBaseFilename=PyramidMails-Setup
+OutputBaseFilename=StrasseMails-Setup
 SetupLogging=yes
 WizardStyle=modern
 Compression=lzma2
