@@ -91,7 +91,7 @@ Contacts and calendar synchronization are not described as current features in t
 
 For privacy questions or requests relating to StrasseMails, contact:
 
-**[REPLACE THIS PLACEHOLDER WITH A MONITORED PRIVACY CONTACT EMAIL ADDRESS]**
+srohsed.barjo.projet@gmail.com
 
 Do not send passwords, OAuth tokens, or the contents of private emails in a support request.
 
