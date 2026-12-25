@@ -80,3 +80,7 @@ Sur téléphone, les messages s’ouvrent sur une page dédiée. Sur les fenêtr
 Les pièces jointes, la recherche dans les messages, la suppression et l’archivage depuis l’application, ainsi que les notifications de nouveaux messages ne sont pas encore disponibles.
 
 La disponibilité de la connexion dépend aussi des réglages de sécurité de chaque fournisseur. Certains comptes exigent un mot de passe d’application ou une méthode d’authentification spécifique.
+
+
+
+Copyright (c) Pyramid888. All rights reserved.
