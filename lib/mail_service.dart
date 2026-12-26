@@ -909,6 +909,15 @@ class MailService {
         normalized.contains('connection reset')) {
       return 'Le serveur est injoignable. Vérifiez votre connexion Internet et le nom du serveur.';
     }
+    if (normalized.contains('user is authenticated but not connected')) {
+      return 'Microsoft a accepté l’authentification, mais n’a pas ouvert la session IMAP. '
+          'Pour un compte Outlook.com/Hotmail/Live : ouvrez Outlook sur le Web > Paramètres > Courrier > Transfert et IMAP, '
+          'activez « Laisser les appareils et les applications utiliser IMAP », puis enregistrez. '
+          'Vérifiez aussi https://account.live.com/activity et confirmez « C’était moi » pour la tentative IMAP récente. '
+          'Si IMAP est déjà activé, déconnectez temporairement ce compte des autres applications de messagerie puis réessayez. '
+          'Pour un compte professionnel ou scolaire Microsoft 365, demandez à l’administrateur de vérifier que l’accès IMAP est autorisé pour la boîte. '
+          'Ce refus vient du service Microsoft et ne peut pas être corrigé par un nouveau jeton OAuth.';
+    }
     if (normalized.contains('authenticationfailed') ||
         normalized.contains('invalid credentials') ||
         normalized.contains('login failed') ||
