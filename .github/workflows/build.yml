@@ -125,11 +125,13 @@ jobs:
           if-no-files-found: error
       - name: Compiler l’APK
         run: bash tool/gradle_retry.sh gradle-apk.log flutter build apk --release
+      - name: Renommer l’APK Android
+        run: mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/StrasseMails-Android.apk
       - name: Vérifier l’APK et son certificat
         shell: bash
         run: |
           set -euo pipefail
-          APK_PATH="build/app/outputs/flutter-apk/app-release.apk"
+          APK_PATH="build/app/outputs/flutter-apk/StrasseMails-Android.apk"
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           test -s "$APK_PATH"
           APK_BYTES="$(stat -c '%s' "$APK_PATH")"
@@ -210,8 +212,8 @@ jobs:
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
-          name: StrasseMail-Android
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: StrasseMails-Android
+          path: build/app/outputs/flutter-apk/StrasseMails-Android.apk
           if-no-files-found: error
 
   windows:
@@ -276,16 +278,16 @@ jobs:
             throw "Inno Setup a échoué avec le code $LASTEXITCODE."
           }
 
-          $installer = "build/installer/StrasseMails-Setup.exe"
+          $installer = "build/installer/StrasseMails-Windows-Setup.exe"
           if (!(Test-Path $installer) -or (Get-Item $installer).Length -lt 1000000) {
-            throw "L’installeur StrasseMails-Setup.exe est absent ou incomplet."
+            throw "L’installeur StrasseMails-Windows-Setup.exe est absent ou incomplet."
           }
           Write-Host "Installer generated: $installer"
           Write-Host "Size: $((Get-Item $installer).Length) bytes"
       - uses: actions/upload-artifact@v4
         with:
-          name: StrasseMails-Windows-Installer
-          path: build/installer/StrasseMails-Setup.exe
+          name: StrasseMails-Windows-Setup
+          path: build/installer/StrasseMails-Windows-Setup.exe
           if-no-files-found: error
 
   ios:
@@ -341,9 +343,9 @@ jobs:
 
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/Runner.app
-          zip -qr StrasseMail-ios-unsigned.ipa Payload
+          zip -qr StrasseMails-iOS.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: StrasseMail-iOS-Unsigned
-          path: StrasseMail-ios-unsigned.ipa
+          name: StrasseMails-iOS
+          path: StrasseMails-iOS.ipa
           if-no-files-found: error
