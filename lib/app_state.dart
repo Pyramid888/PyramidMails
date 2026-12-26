@@ -78,6 +78,38 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> updateOAuthRefreshToken(
+    String email,
+    String refreshToken,
+  ) async {
+    var changed = false;
+    accounts = accounts.map((account) {
+      if (account.email.toLowerCase() != email.toLowerCase()) {
+        return account;
+      }
+      changed = true;
+      return AccountConfig(
+        email: account.email,
+        password: account.password,
+        displayName: account.displayName,
+        username: account.username,
+        providerId: account.providerId,
+        useOAuth: account.useOAuth,
+        oauthRefreshToken: refreshToken,
+        imapHost: account.imapHost,
+        imapPort: account.imapPort,
+        imapSsl: account.imapSsl,
+        smtpHost: account.smtpHost,
+        smtpPort: account.smtpPort,
+        smtpSsl: account.smtpSsl,
+      );
+    }).toList();
+    if (changed) {
+      await _persist();
+      notifyListeners();
+    }
+  }
+
   Future<void> removeAccount(String email) async {
     accounts = accounts.where((a) => a.email != email).toList();
     if (_activeEmail == email) {
