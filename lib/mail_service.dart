@@ -743,37 +743,53 @@ class MailService {
   AccountConfig? _account;
   Future<void> _queue = Future.value();
 
-  static Future<ImapClient> _openImap(AccountConfig account) async {
-    // Refresh OAuth before opening the IMAP socket so the server connection
-    // cannot sit idle while the identity provider is contacted.
+  static Future<ImapClient> _openImap(
+    AccountConfig account, {
+    int maxAttempts = 1,
+  }) async {
+    // Obtain one access token and reuse it across fresh IMAP sessions. Outlook
+    // can route successive connections to different front ends.
     final accessToken = account.useOAuth
         ? (account.providerId == 'outlook'
             ? await MicrosoftOAuthService.instance.accessTokenFor(account)
             : await GmailOAuthService.instance.accessTokenFor(account))
         : null;
 
-    final client = ImapClient(isLogEnabled: false);
-    try {
-      await client
-          .connectToServer(account.imapHost, account.imapPort, isSecure: account.imapSsl)
-          .timeout(_connectionTimeout);
-      if (!account.imapSsl) {
-        await client.startTls().timeout(_connectionTimeout);
-      }
-      if (account.useOAuth) {
-        await client
-            .authenticateWithOAuth2(account.username, accessToken!)
-            .timeout(_connectionTimeout);
-      } else {
-        await client.login(account.username, account.password).timeout(_connectionTimeout);
-      }
-      return client;
-    } catch (_) {
+    for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+      final client = ImapClient(isLogEnabled: false);
       try {
-        await client.disconnect();
-      } catch (_) {}
-      rethrow;
+        await client
+            .connectToServer(account.imapHost, account.imapPort, isSecure: account.imapSsl)
+            .timeout(_connectionTimeout);
+        if (!account.imapSsl) {
+          await client.startTls().timeout(_connectionTimeout);
+        }
+        if (account.useOAuth) {
+          await client
+              .authenticateWithOAuth2(account.username, accessToken!)
+              .timeout(_connectionTimeout);
+        } else {
+          await client.login(account.username, account.password).timeout(_connectionTimeout);
+        }
+        return client;
+      } catch (error, stackTrace) {
+        try {
+          await client.disconnect();
+        } catch (_) {}
+
+        final canRetry = account.providerId == 'outlook' &&
+            account.useOAuth &&
+            _isMicrosoftImapSessionError(error) &&
+            attempt < maxAttempts;
+        if (!canRetry) {
+          Error.throwWithStackTrace(error, stackTrace);
+        }
+
+        await Future<void>.delayed(Duration(milliseconds: 350 * attempt));
+      }
     }
+
+    throw StateError('La connexion IMAP Outlook a épuisé ses tentatives.');
   }
 
   static Future<SmtpClient> _openSmtp(AccountConfig account) async {
@@ -816,7 +832,7 @@ class MailService {
   static Future<void> testConnection(AccountConfig account) async {
     late final ImapClient imap;
     try {
-      imap = await _openImap(account);
+      imap = await _openImap(account, maxAttempts: 3);
     } catch (error) {
       throw StrasseMailException(
         'Réception (IMAP ${account.imapHost}:${account.imapPort}) : ${explain(error)}',
@@ -910,13 +926,10 @@ class MailService {
       return 'Le serveur est injoignable. Vérifiez votre connexion Internet et le nom du serveur.';
     }
     if (normalized.contains('user is authenticated but not connected')) {
-      return 'Outlook/Exchange refuse d’ouvrir la session IMAP pour cette boîte. '
-          'Pour un compte personnel Outlook.com, Hotmail ou Live : vérifiez que le nom d’utilisateur est l’adresse e-mail principale du compte, '
-          'puis ouvrez Outlook.com > Paramètres > Courrier > Transfert et IMAP et activez « Laisser les appareils et les applications utiliser IMAP ». '
-          'Enregistrez, puis ouvrez https://account.live.com/activity : dans Activité récente, développez la tentative IMAP correspondante et choisissez « C’était moi ». '
-          'Microsoft signale aussi un problème connu lorsque le même compte Outlook.com est configuré en IMAP dans plusieurs applications. '
-          'Si le problème persiste, il peut nécessiter une intervention de Microsoft ; réessayer le renouvellement OAuth ne suffit pas. '
-          'Pour un compte professionnel ou scolaire Microsoft 365, l’administrateur doit vérifier que IMAP est autorisé pour la boîte et que les paramètres de sécurité du tenant ne le bloquent pas.';
+      return 'Le serveur IMAP Microsoft a refusé cette session après la connexion OAuth. '
+          'StrasseMails tente maintenant automatiquement plusieurs connexions indépendantes, car Microsoft peut router chaque connexion vers un serveur différent. '
+          'Si le refus continue après ces tentatives, le problème est probablement lié au service IMAP ou à l’état IMAP de cette boîte chez Microsoft, et non au mot de passe ou au renouvellement du jeton. '
+          'Le support Microsoft devra vérifier la boîte mail côté serveur.';
     }
     if (normalized.contains('authenticationfailed') ||
         normalized.contains('invalid credentials') ||
@@ -933,6 +946,11 @@ class MailService {
     return 'La connexion a échoué : $message';
   }
 
+  static bool _isMicrosoftImapSessionError(Object error) =>
+      error.toString().toLowerCase().contains(
+        'user is authenticated but not connected',
+      );
+
   static bool _isConnectionError(Object error) {
     if (error is SocketException ||
         error is TimeoutException ||
@@ -945,13 +963,14 @@ class MailService {
         message.contains('connection reset') ||
         message.contains('broken pipe') ||
         message.contains('socketexception') ||
-        message.contains('unexpected end of file');
+        message.contains('unexpected end of file') ||
+        message.contains('user is authenticated but not connected');
   }
 
   Future<void> connect(AccountConfig account) async {
     await close();
     _account = account;
-    _imap = await _openImap(account);
+    _imap = await _openImap(account, maxAttempts: 3);
   }
 
   Future<void> _disconnect({bool clearAccount = true}) async {
@@ -997,7 +1016,7 @@ class MailService {
     }
 
     try {
-      final client = _imap ??= await _openImap(account);
+      final client = _imap ??= await _openImap(account, maxAttempts: 3);
       return await operation(client).timeout(_operationTimeout);
     } catch (error) {
       if (!retryOnConnectionError || !_isConnectionError(error)) {
