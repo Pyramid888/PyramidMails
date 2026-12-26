@@ -447,7 +447,7 @@ class MicrosoftOAuthService {
 
   static const String clientId =
       '41e339ce-e674-4f98-ba87-c4eee5fd8b94';
-  static const String _authority = 'https://login.microsoftonline.com/consumers';
+  static const String _authority = 'https://login.microsoftonline.com/common';
   static const List<String> _scopes = <String>[
     'openid',
     'profile',
@@ -507,6 +507,9 @@ class MicrosoftOAuthService {
         .toString()
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
+    if (description.contains('AADSTS7000012')) {
+      return 'Le jeton Microsoft appartient à une autre autorité. Supprimez l’ancien compte Outlook de StrasseMails, puis reconnectez-le avec cette version utilisant l’autorité Microsoft commune (/common).';
+    }
     return description.length > 420
         ? description.substring(0, 420)
         : description;
