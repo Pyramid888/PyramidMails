@@ -96,7 +96,7 @@ const List<MailProvider> kProviders = [
     smtpSsl: false,
     domains: ['outlook.com', 'outlook.fr', 'hotmail.com', 'hotmail.fr', 'live.com', 'live.fr', 'msn.com'],
     passwordUrl: 'https://support.microsoft.com/fr-fr/outlook/pop-imap-and-smtp-settings-for-outlook-com',
-    passwordHelp: 'Microsoft impose OAuth2 / Authentification moderne pour Outlook.com et Microsoft 365. La connexion par mot de passe n’est pas prise en charge dans cette version.',
+    passwordHelp: 'Connectez-vous avec votre compte Microsoft via OAuth 2.0. La connexion utilise un code Microsoft et ne demande jamais votre mot de passe dans StrasseMails.',
     requiresOAuth: true,
   ),
   MailProvider(
