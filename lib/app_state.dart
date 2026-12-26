@@ -66,7 +66,12 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> addAccount(AccountConfig account) async {
-    accounts = [...accounts.where((a) => a.email != account.email), account];
+    accounts = [
+      ...accounts.where(
+        (saved) => saved.email.toLowerCase() != account.email.toLowerCase(),
+      ),
+      account,
+    ];
     _activeEmail = account.email;
     await _persist();
     notifyListeners();
