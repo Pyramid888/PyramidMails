@@ -512,7 +512,7 @@ class MicrosoftOAuthService {
 
     final description = (data['error_description'] ?? '').toString();
     final normalizedDescription =
-        description.replaceAll(RegExp(r'\\s+'), ' ').trim();
+        description.replaceAll(RegExp(r'\s+'), ' ').trim();
     if (normalizedDescription.isNotEmpty) {
       parts.add(normalizedDescription);
     }
