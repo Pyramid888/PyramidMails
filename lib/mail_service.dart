@@ -1023,7 +1023,7 @@ class MailService {
         rethrow;
       }
       await _disconnect(clearAccount: false);
-      _imap = await _openImap(account);
+      _imap = await _openImap(account, maxAttempts: 3);
       return await operation(_imap!).timeout(_operationTimeout);
     }
   }
