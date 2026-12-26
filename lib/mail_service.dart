@@ -744,6 +744,14 @@ class MailService {
   Future<void> _queue = Future.value();
 
   static Future<ImapClient> _openImap(AccountConfig account) async {
+    // Refresh OAuth before opening the IMAP socket so the server connection
+    // cannot sit idle while the identity provider is contacted.
+    final accessToken = account.useOAuth
+        ? (account.providerId == 'outlook'
+            ? await MicrosoftOAuthService.instance.accessTokenFor(account)
+            : await GmailOAuthService.instance.accessTokenFor(account))
+        : null;
+
     final client = ImapClient(isLogEnabled: false);
     try {
       await client
@@ -753,10 +761,9 @@ class MailService {
         await client.startTls().timeout(_connectionTimeout);
       }
       if (account.useOAuth) {
-        final accessToken = account.providerId == 'outlook'
-            ? await MicrosoftOAuthService.instance.accessTokenFor(account)
-            : await GmailOAuthService.instance.accessTokenFor(account);
-        await client.authenticateWithOAuth2(account.username, accessToken).timeout(_connectionTimeout);
+        await client
+            .authenticateWithOAuth2(account.username, accessToken!)
+            .timeout(_connectionTimeout);
       } else {
         await client.login(account.username, account.password).timeout(_connectionTimeout);
       }
@@ -770,6 +777,13 @@ class MailService {
   }
 
   static Future<SmtpClient> _openSmtp(AccountConfig account) async {
+    // Refresh OAuth before opening the SMTP socket for the same reason as IMAP.
+    final accessToken = account.useOAuth
+        ? (account.providerId == 'outlook'
+            ? await MicrosoftOAuthService.instance.accessTokenFor(account)
+            : await GmailOAuthService.instance.accessTokenFor(account))
+        : null;
+
     final client = SmtpClient('strassemail.local', isLogEnabled: false);
     try {
       await client
@@ -780,10 +794,9 @@ class MailService {
         await client.startTls().timeout(_connectionTimeout);
       }
       if (account.useOAuth) {
-        final accessToken = account.providerId == 'outlook'
-            ? await MicrosoftOAuthService.instance.accessTokenFor(account)
-            : await GmailOAuthService.instance.accessTokenFor(account);
-        await client.authenticate(account.username, accessToken, AuthMechanism.xoauth2).timeout(_connectionTimeout);
+        await client
+            .authenticate(account.username, accessToken!, AuthMechanism.xoauth2)
+            .timeout(_connectionTimeout);
       } else {
         try {
           await client.authenticate(account.username, account.password, AuthMechanism.plain).timeout(_connectionTimeout);
