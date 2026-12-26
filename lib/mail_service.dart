@@ -352,9 +352,7 @@ class GmailOAuthService {
       if (decoded is! Map) {
         throw const GmailOAuthException('Profil Google invalide.');
       }
-      final data = Map<String, dynamic>.from(decoded);
-      data['_http_status_code'] = response.statusCode;
-      return data;
+      return Map<String, dynamic>.from(decoded);
     } finally {
       client.close(force: true);
     }
@@ -491,7 +489,9 @@ class MicrosoftOAuthService {
           'Microsoft a renvoyé une réponse OAuth invalide.',
         );
       }
-      return Map<String, dynamic>.from(decoded);
+      final data = Map<String, dynamic>.from(decoded);
+      data['_http_status_code'] = response.statusCode;
+      return data;
     } on MicrosoftOAuthException {
       rethrow;
     } catch (error) {
