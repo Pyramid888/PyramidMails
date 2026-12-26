@@ -9,6 +9,7 @@ import 'package:crypto/crypto.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'models.dart';
+import 'app_state.dart';
 
 const List<String> gmailOAuthScopes = <String>['https://mail.google.com/'];
 
@@ -422,6 +423,251 @@ class GmailOAuthService {
   }
 }
 
+
+class MicrosoftOAuthException extends GmailOAuthException {
+  const MicrosoftOAuthException(super.message);
+}
+
+class MicrosoftOAuthIdentity {
+  const MicrosoftOAuthIdentity({
+    required this.email,
+    required this.displayName,
+    required this.refreshToken,
+  });
+
+  final String email;
+  final String displayName;
+  final String refreshToken;
+}
+
+class MicrosoftOAuthService {
+  MicrosoftOAuthService._();
+
+  static final MicrosoftOAuthService instance = MicrosoftOAuthService._();
+
+  static const String clientId =
+      '41e339ce-e674-4f98-ba87-c4eee5fd8b94';
+  static const String _authority = 'https://login.microsoftonline.com/consumers';
+  static const List<String> _scopes = <String>[
+    'openid',
+    'profile',
+    'email',
+    'offline_access',
+    'https://outlook.office.com/IMAP.AccessAsUser.All',
+    'https://outlook.office.com/SMTP.Send',
+  ];
+
+  Future<Map<String, dynamic>> _postForm(
+    Uri uri,
+    Map<String, String> parameters,
+  ) async {
+    final client = HttpClient();
+    try {
+      final request = await client.postUrl(uri).timeout(
+        const Duration(seconds: 20),
+      );
+      request.headers.contentType = ContentType(
+        'application',
+        'x-www-form-urlencoded',
+        charset: 'utf-8',
+      );
+      request.write(Uri(queryParameters: parameters).query);
+      final response = await request.close().timeout(
+        const Duration(seconds: 30),
+      );
+      final body = await response.transform(utf8.decoder).join();
+      dynamic decoded;
+      try {
+        decoded = jsonDecode(body);
+      } catch (_) {
+        throw const MicrosoftOAuthException(
+          'Microsoft a renvoyé une réponse OAuth illisible.',
+        );
+      }
+      if (decoded is! Map) {
+        throw const MicrosoftOAuthException(
+          'Microsoft a renvoyé une réponse OAuth invalide.',
+        );
+      }
+      return Map<String, dynamic>.from(decoded);
+    } on MicrosoftOAuthException {
+      rethrow;
+    } catch (error) {
+      throw MicrosoftOAuthException(
+        'Impossible de contacter Microsoft pour l’authentification : $error',
+      );
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  String _errorMessage(Map<String, dynamic> data) {
+    final description = (data['error_description'] ?? data['error'] ??
+            'erreur inconnue')
+        .toString()
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    return description.length > 420
+        ? description.substring(0, 420)
+        : description;
+  }
+
+  Future<MicrosoftOAuthIdentity> signIn({
+    required void Function(String userCode, String verificationUri)
+        onDeviceCode,
+  }) async {
+    final device = await _postForm(
+      Uri.parse('$_authority/oauth2/v2.0/devicecode'),
+      <String, String>{
+        'client_id': clientId,
+        'scope': _scopes.join(' '),
+      },
+    );
+
+    final deviceCode = device['device_code'] as String?;
+    final userCode = device['user_code'] as String?;
+    final verificationUri = (device['verification_uri'] ??
+            device['verification_url'] ??
+            'https://microsoft.com/devicelogin')
+        .toString();
+    if (deviceCode == null || deviceCode.isEmpty ||
+        userCode == null || userCode.isEmpty) {
+      throw MicrosoftOAuthException(
+        'Microsoft n’a pas fourni de code de connexion. ' + _errorMessage(device),
+      );
+    }
+
+    final expiresIn = (device['expires_in'] as num?)?.toInt() ?? 900;
+    var interval = (device['interval'] as num?)?.toInt() ?? 5;
+    onDeviceCode(userCode, verificationUri);
+    final opened = await launchUrl(
+      Uri.parse(verificationUri),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!opened) {
+      throw const MicrosoftOAuthException(
+        'Impossible d’ouvrir la page de connexion Microsoft. Ouvrez https://microsoft.com/devicelogin manuellement.',
+      );
+    }
+
+    final deadline = DateTime.now().add(Duration(seconds: expiresIn));
+    while (DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(Duration(seconds: interval));
+      final token = await _postForm(
+        Uri.parse('$_authority/oauth2/v2.0/token'),
+        <String, String>{
+          'grant_type':
+              'urn:ietf:params:oauth:grant-type:device_code',
+          'client_id': clientId,
+          'device_code': deviceCode,
+        },
+      );
+
+      final accessToken = token['access_token'] as String?;
+      final refreshToken = token['refresh_token'] as String?;
+      if (accessToken != null && accessToken.isNotEmpty &&
+          refreshToken != null && refreshToken.isNotEmpty) {
+        final claims = _decodeIdToken(token['id_token'] as String?);
+        final email = (claims['preferred_username'] ??
+                claims['email'] ??
+                claims['upn'] ??
+                '')
+            .toString()
+            .trim();
+        if (email.isEmpty) {
+          throw const MicrosoftOAuthException(
+            'Microsoft a autorisé la connexion, mais n’a pas fourni l’adresse du compte.',
+          );
+        }
+        return MicrosoftOAuthIdentity(
+          email: email,
+          displayName: (claims['name'] ?? '').toString().trim(),
+          refreshToken: refreshToken,
+        );
+      }
+
+      final error = (token['error'] ?? '').toString();
+      if (error == 'authorization_pending') continue;
+      if (error == 'slow_down') {
+        interval += 5;
+        continue;
+      }
+      if (error == 'authorization_declined') {
+        throw const MicrosoftOAuthException(
+          'La demande d’accès à Outlook a été refusée dans la fenêtre Microsoft.',
+        );
+      }
+      if (error == 'expired_token') {
+        throw const MicrosoftOAuthException(
+          'Le code Microsoft a expiré. Relancez la connexion.',
+        );
+      }
+      if (error.isNotEmpty) {
+        throw MicrosoftOAuthException(
+          'Microsoft a refusé la connexion : ' + _errorMessage(token),
+        );
+      }
+    }
+
+    throw const MicrosoftOAuthException(
+      'Le code de connexion Microsoft a expiré. Relancez la connexion.',
+    );
+  }
+
+  Map<String, dynamic> _decodeIdToken(String? idToken) {
+    if (idToken == null || idToken.isEmpty) {
+      throw const MicrosoftOAuthException(
+        'Microsoft n’a pas renvoyé le jeton d’identité attendu.',
+      );
+    }
+    try {
+      final parts = idToken.split('.');
+      if (parts.length != 3) throw const FormatException();
+      final payload = utf8.decode(
+        base64Url.decode(base64Url.normalize(parts[1])),
+      );
+      final decoded = jsonDecode(payload);
+      if (decoded is! Map) throw const FormatException();
+      return Map<String, dynamic>.from(decoded);
+    } catch (_) {
+      throw const MicrosoftOAuthException(
+        'Le jeton d’identité Microsoft est invalide.',
+      );
+    }
+  }
+
+  Future<String> accessTokenFor(AccountConfig account) async {
+    if (account.oauthRefreshToken.isEmpty) {
+      throw const MicrosoftOAuthException(
+        'Le jeton de renouvellement Outlook est absent. Reconnectez ce compte Microsoft.',
+      );
+    }
+    final token = await _postForm(
+      Uri.parse('$_authority/oauth2/v2.0/token'),
+      <String, String>{
+        'client_id': clientId,
+        'grant_type': 'refresh_token',
+        'refresh_token': account.oauthRefreshToken,
+        'scope': _scopes.join(' '),
+      },
+    );
+    final accessToken = token['access_token'] as String?;
+    if (accessToken == null || accessToken.isEmpty) {
+      throw MicrosoftOAuthException(
+        'Microsoft n’a pas renouvelé le jeton Outlook : ' + _errorMessage(token),
+      );
+    }
+    final rotatedRefreshToken = token['refresh_token'] as String?;
+    if (rotatedRefreshToken != null && rotatedRefreshToken.isNotEmpty) {
+      await AppState.instance.updateOAuthRefreshToken(
+        account.email,
+        rotatedRefreshToken,
+      );
+    }
+    return accessToken;
+  }
+}
+
 class StrasseMailException implements Exception {
   StrasseMailException(this.message);
 
@@ -458,7 +704,9 @@ class MailService {
         await client.startTls().timeout(_connectionTimeout);
       }
       if (account.useOAuth) {
-        final accessToken = await GmailOAuthService.instance.accessTokenFor(account);
+        final accessToken = account.providerId == 'outlook'
+            ? await MicrosoftOAuthService.instance.accessTokenFor(account)
+            : await GmailOAuthService.instance.accessTokenFor(account);
         await client.authenticateWithOAuth2(account.username, accessToken).timeout(_connectionTimeout);
       } else {
         await client.login(account.username, account.password).timeout(_connectionTimeout);
@@ -483,7 +731,9 @@ class MailService {
         await client.startTls().timeout(_connectionTimeout);
       }
       if (account.useOAuth) {
-        final accessToken = await GmailOAuthService.instance.accessTokenFor(account);
+        final accessToken = account.providerId == 'outlook'
+            ? await MicrosoftOAuthService.instance.accessTokenFor(account)
+            : await GmailOAuthService.instance.accessTokenFor(account);
         await client.authenticate(account.username, accessToken, AuthMechanism.xoauth2).timeout(_connectionTimeout);
       } else {
         try {
