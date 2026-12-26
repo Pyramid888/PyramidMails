@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
@@ -156,6 +157,106 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+
+  Future<void> _connectMicrosoft() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    var codeDialogOpen = false;
+    try {
+      final identity = await MicrosoftOAuthService.instance.signIn(
+        onDeviceCode: (userCode, verificationUri) {
+          if (!mounted) return;
+          codeDialogOpen = true;
+          showDialog<void>(
+            context: context,
+            barrierDismissible: false,
+            builder: (dialogContext) => AlertDialog(
+              title: const Text('Connexion Microsoft'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'La page Microsoft a été ouverte. Saisissez ce code pour autoriser StrasseMails :',
+                  ),
+                  const SizedBox(height: 16),
+                  Center(
+                    child: SelectableText(
+                      userCode,
+                      style: Theme.of(dialogContext).textTheme.headlineMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 2,
+                          ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('La connexion se terminera automatiquement après validation.'),
+                ],
+              ),
+              actions: [
+                TextButton.icon(
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: userCode));
+                    if (dialogContext.mounted) {
+                      ScaffoldMessenger.of(dialogContext).showSnackBar(
+                        const SnackBar(content: Text('Code copié')),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.copy_rounded),
+                  label: const Text('Copier le code'),
+                ),
+                TextButton(
+                  onPressed: () => launchUrl(
+                    Uri.parse(verificationUri),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                  child: const Text('Ouvrir Microsoft'),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+
+      if (codeDialogOpen && mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        codeDialogOpen = false;
+      }
+      final displayName = identity.displayName.isEmpty
+          ? identity.email.split('@').first
+          : identity.displayName;
+      final account = AccountConfig(
+        email: identity.email,
+        password: '',
+        displayName: displayName,
+        username: identity.email,
+        providerId: 'outlook',
+        useOAuth: true,
+        oauthRefreshToken: identity.refreshToken,
+        imapHost: 'outlook.office365.com',
+        imapPort: 993,
+        imapSsl: true,
+        smtpHost: 'smtp-mail.outlook.com',
+        smtpPort: 587,
+        smtpSsl: false,
+      );
+      await MailService.testConnection(account);
+      await AppState.instance.addAccount(account);
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    } catch (error) {
+      if (codeDialogOpen && mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
+      if (mounted) setState(() => _error = MailService.explain(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _submit() async {
     if (p.requiresOAuth) {
       setState(() => _error = 'Ce compte nécessite une connexion OAuth2, qui n’est pas encore disponible.');
@@ -278,12 +379,34 @@ class _LoginScreenState extends State<LoginScreen> {
                     color: scheme.errorContainer,
                     borderRadius: BorderRadius.circular(18),
                   ),
-                  child: Text(
-                    'Ce fournisseur exige une authentification OAuth2. La connexion Microsoft ne peut pas être activée avec un simple mot de passe dans cette version.',
-                    style: TextStyle(color: scheme.onErrorContainer),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Connectez-vous avec votre compte Microsoft. StrasseMails utilisera OAuth 2.0 pour accéder à Outlook par IMAP et SMTP. Aucun mot de passe Microsoft n’est demandé dans l’application.',
+                        style: TextStyle(color: scheme.onErrorContainer),
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 50,
+                        child: FilledButton.icon(
+                          onPressed: _busy ? null : _connectMicrosoft,
+                          icon: _busy
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.account_circle_rounded),
+                          label: const Text('Continuer avec Microsoft'),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
+              if (!p.requiresOAuth) ...[
               const SizedBox(height: 16),
               TextFormField(
                 controller: _name,
@@ -347,6 +470,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     controller: _user,
                     decoration: _dec('Identifiant (si différent de l’e-mail)')),
               ],
+              ],
               if (_error != null) ...[
                 const SizedBox(height: 16),
                 Container(
@@ -360,18 +484,20 @@ class _LoginScreenState extends State<LoginScreen> {
                   ]),
                 ),
               ],
-              const SizedBox(height: 20),
-              SizedBox(
-                height: 52,
-                child: FilledButton(
-                  onPressed: (_busy || p.requiresOAuth) ? null : _submit,
-                  style: FilledButton.styleFrom(
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26))),
-                  child: _busy
-                      ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
-                      : const Text('Se connecter'),
+              if (!p.requiresOAuth) ...[
+                const SizedBox(height: 20),
+                SizedBox(
+                  height: 52,
+                  child: FilledButton(
+                    onPressed: _busy ? null : _submit,
+                    style: FilledButton.styleFrom(
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26))),
+                    child: _busy
+                        ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
+                        : const Text('Se connecter'),
+                  ),
                 ),
-              ),
+              ],
             ]),
           ),
         ),
