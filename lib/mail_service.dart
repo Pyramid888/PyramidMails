@@ -642,12 +642,20 @@ class MicrosoftOAuthService {
         'Le jeton de renouvellement Outlook est absent. Reconnectez ce compte Microsoft.',
       );
     }
+    var refreshToken = account.oauthRefreshToken;
+    for (final savedAccount in AppState.instance.accounts) {
+      if (savedAccount.email.toLowerCase() == account.email.toLowerCase() &&
+          savedAccount.oauthRefreshToken.isNotEmpty) {
+        refreshToken = savedAccount.oauthRefreshToken;
+        break;
+      }
+    }
     final token = await _postForm(
       Uri.parse('$_authority/oauth2/v2.0/token'),
       <String, String>{
         'client_id': clientId,
         'grant_type': 'refresh_token',
-        'refresh_token': account.oauthRefreshToken,
+        'refresh_token': refreshToken,
         'scope': _scopes.join(' '),
       },
     );
