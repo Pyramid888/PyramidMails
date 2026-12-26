@@ -910,13 +910,13 @@ class MailService {
       return 'Le serveur est injoignable. Vérifiez votre connexion Internet et le nom du serveur.';
     }
     if (normalized.contains('user is authenticated but not connected')) {
-      return 'Microsoft a accepté l’authentification, mais n’a pas ouvert la session IMAP. '
-          'Pour un compte Outlook.com/Hotmail/Live : ouvrez Outlook sur le Web > Paramètres > Courrier > Transfert et IMAP, '
-          'activez « Laisser les appareils et les applications utiliser IMAP », puis enregistrez. '
-          'Vérifiez aussi https://account.live.com/activity et confirmez « C’était moi » pour la tentative IMAP récente. '
-          'Si IMAP est déjà activé, déconnectez temporairement ce compte des autres applications de messagerie puis réessayez. '
-          'Pour un compte professionnel ou scolaire Microsoft 365, demandez à l’administrateur de vérifier que l’accès IMAP est autorisé pour la boîte. '
-          'Ce refus vient du service Microsoft et ne peut pas être corrigé par un nouveau jeton OAuth.';
+      return 'Outlook/Exchange refuse d’ouvrir la session IMAP pour cette boîte. '
+          'Pour un compte personnel Outlook.com, Hotmail ou Live : vérifiez que le nom d’utilisateur est l’adresse e-mail principale du compte, '
+          'puis ouvrez Outlook.com > Paramètres > Courrier > Transfert et IMAP et activez « Laisser les appareils et les applications utiliser IMAP ». '
+          'Enregistrez, puis ouvrez https://account.live.com/activity : dans Activité récente, développez la tentative IMAP correspondante et choisissez « C’était moi ». '
+          'Microsoft signale aussi un problème connu lorsque le même compte Outlook.com est configuré en IMAP dans plusieurs applications. '
+          'Si le problème persiste, il peut nécessiter une intervention de Microsoft ; réessayer le renouvellement OAuth ne suffit pas. '
+          'Pour un compte professionnel ou scolaire Microsoft 365, l’administrateur doit vérifier que IMAP est autorisé pour la boîte et que les paramètres de sécurité du tenant ne le bloquent pas.';
     }
     if (normalized.contains('authenticationfailed') ||
         normalized.contains('invalid credentials') ||
