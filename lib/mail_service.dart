@@ -510,6 +510,9 @@ class MicrosoftOAuthService {
     if (description.contains('AADSTS7000012')) {
       return 'Le jeton Microsoft appartient à une autre autorité. Supprimez l’ancien compte Outlook de StrasseMails, puis reconnectez-le avec cette version utilisant l’autorité Microsoft commune (/common).';
     }
+    if (description.contains('AADSTS9002313')) {
+      return 'Microsoft a rejeté le jeton de renouvellement Outlook comme invalide. Supprimez le compte Outlook de StrasseMails, puis reconnectez-le pour obtenir un nouveau jeton.';
+    }
     return description.length > 420
         ? description.substring(0, 420)
         : description;
@@ -658,8 +661,7 @@ class MicrosoftOAuthService {
       <String, String>{
         'client_id': clientId,
         'grant_type': 'refresh_token',
-        'refresh_token': refreshToken,
-        'scope': _scopes.join(' '),
+        'refresh_token': refreshToken.trim(),
       },
     );
     final accessToken = token['access_token'] as String?;
