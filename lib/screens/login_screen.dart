@@ -243,8 +243,26 @@ class _LoginScreenState extends State<LoginScreen> {
         smtpPort: 587,
         smtpSsl: false,
       );
-      await MailService.testConnection(account);
+
+      AccountConfig? previousAccount;
+      for (final savedAccount in AppState.instance.accounts) {
+        if (savedAccount.email.toLowerCase() == account.email.toLowerCase()) {
+          previousAccount = savedAccount;
+          break;
+        }
+      }
+
       await AppState.instance.addAccount(account);
+      try {
+        await MailService.testConnection(account);
+      } catch (_) {
+        if (previousAccount != null) {
+          await AppState.instance.addAccount(previousAccount);
+        } else {
+          await AppState.instance.removeAccount(account.email);
+        }
+        rethrow;
+      }
       if (!mounted) return;
       Navigator.of(context).popUntil((route) => route.isFirst);
     } catch (error) {
