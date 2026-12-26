@@ -743,53 +743,37 @@ class MailService {
   AccountConfig? _account;
   Future<void> _queue = Future.value();
 
-  static Future<ImapClient> _openImap(
-    AccountConfig account, {
-    int maxAttempts = 1,
-  }) async {
-    // Obtain one access token and reuse it across fresh IMAP sessions. Outlook
-    // can route successive connections to different front ends.
+  static Future<ImapClient> _openImap(AccountConfig account) async {
+    // Keep a single IMAP session per account. Repeated XOAUTH2 attempts can
+    // worsen Exchange Online mailbox session limits and leave stale sessions.
     final accessToken = account.useOAuth
         ? (account.providerId == 'outlook'
             ? await MicrosoftOAuthService.instance.accessTokenFor(account)
             : await GmailOAuthService.instance.accessTokenFor(account))
         : null;
 
-    for (var attempt = 1; attempt <= maxAttempts; attempt++) {
-      final client = ImapClient(isLogEnabled: false);
-      try {
-        await client
-            .connectToServer(account.imapHost, account.imapPort, isSecure: account.imapSsl)
-            .timeout(_connectionTimeout);
-        if (!account.imapSsl) {
-          await client.startTls().timeout(_connectionTimeout);
-        }
-        if (account.useOAuth) {
-          await client
-              .authenticateWithOAuth2(account.username, accessToken!)
-              .timeout(_connectionTimeout);
-        } else {
-          await client.login(account.username, account.password).timeout(_connectionTimeout);
-        }
-        return client;
-      } catch (error, stackTrace) {
-        try {
-          await client.disconnect();
-        } catch (_) {}
-
-        final canRetry = account.providerId == 'outlook' &&
-            account.useOAuth &&
-            _isMicrosoftImapSessionError(error) &&
-            attempt < maxAttempts;
-        if (!canRetry) {
-          Error.throwWithStackTrace(error, stackTrace);
-        }
-
-        await Future<void>.delayed(Duration(milliseconds: 350 * attempt));
+    final client = ImapClient(isLogEnabled: false);
+    try {
+      await client
+          .connectToServer(account.imapHost, account.imapPort, isSecure: account.imapSsl)
+          .timeout(_connectionTimeout);
+      if (!account.imapSsl) {
+        await client.startTls().timeout(_connectionTimeout);
       }
+      if (account.useOAuth) {
+        await client
+            .authenticateWithOAuth2(account.username, accessToken!)
+            .timeout(_connectionTimeout);
+      } else {
+        await client.login(account.username, account.password).timeout(_connectionTimeout);
+      }
+      return client;
+    } catch (_) {
+      try {
+        await client.disconnect();
+      } catch (_) {}
+      rethrow;
     }
-
-    throw StateError('La connexion IMAP Outlook a épuisé ses tentatives.');
   }
 
   static Future<SmtpClient> _openSmtp(AccountConfig account) async {
@@ -832,7 +816,7 @@ class MailService {
   static Future<void> testConnection(AccountConfig account) async {
     late final ImapClient imap;
     try {
-      imap = await _openImap(account, maxAttempts: 3);
+      imap = await _openImap(account);
     } catch (error) {
       throw StrasseMailException(
         'Réception (IMAP ${account.imapHost}:${account.imapPort}) : ${explain(error)}',
@@ -926,10 +910,12 @@ class MailService {
       return 'Le serveur est injoignable. Vérifiez votre connexion Internet et le nom du serveur.';
     }
     if (normalized.contains('user is authenticated but not connected')) {
-      return 'Le serveur IMAP Microsoft a refusé cette session après la connexion OAuth. '
-          'StrasseMails tente maintenant automatiquement plusieurs connexions indépendantes, car Microsoft peut router chaque connexion vers un serveur différent. '
-          'Si le refus continue après ces tentatives, le problème est probablement lié au service IMAP ou à l’état IMAP de cette boîte chez Microsoft, et non au mot de passe ou au renouvellement du jeton. '
-          'Le support Microsoft devra vérifier la boîte mail côté serveur.';
+      return 'Microsoft a accepté OAuth, mais a refusé l’ouverture de la session IMAP. '
+          'StrasseMails utilise désormais une seule connexion IMAP et ne multiplie plus les tentatives, afin de ne pas aggraver une éventuelle limite de sessions de cette boîte. '
+          'Microsoft recommande de vérifier les sessions IMAP ouvertes sur les autres appareils et applications. '
+          'Si le compte utilise plusieurs alias, reconnectez-le avec son adresse principale. '
+          'Vous pouvez aussi retirer l’autorisation StrasseMails ici : https://account.live.com/consent/Manage, puis reconnecter le compte. '
+          'Si le refus persiste, Microsoft doit vérifier ou réinitialiser l’accès IMAP de la boîte.';
     }
     if (normalized.contains('authenticationfailed') ||
         normalized.contains('invalid credentials') ||
@@ -963,14 +949,13 @@ class MailService {
         message.contains('connection reset') ||
         message.contains('broken pipe') ||
         message.contains('socketexception') ||
-        message.contains('unexpected end of file') ||
-        message.contains('user is authenticated but not connected');
+        message.contains('unexpected end of file');
   }
 
   Future<void> connect(AccountConfig account) async {
     await close();
     _account = account;
-    _imap = await _openImap(account, maxAttempts: 3);
+    _imap = await _openImap(account);
   }
 
   Future<void> _disconnect({bool clearAccount = true}) async {
@@ -1016,14 +1001,14 @@ class MailService {
     }
 
     try {
-      final client = _imap ??= await _openImap(account, maxAttempts: 3);
+      final client = _imap ??= await _openImap(account);
       return await operation(client).timeout(_operationTimeout);
     } catch (error) {
       if (!retryOnConnectionError || !_isConnectionError(error)) {
         rethrow;
       }
       await _disconnect(clearAccount: false);
-      _imap = await _openImap(account, maxAttempts: 3);
+      _imap = await _openImap(account);
       return await operation(_imap!).timeout(_operationTimeout);
     }
   }
