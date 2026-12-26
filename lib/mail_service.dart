@@ -352,7 +352,9 @@ class GmailOAuthService {
       if (decoded is! Map) {
         throw const GmailOAuthException('Profil Google invalide.');
       }
-      return Map<String, dynamic>.from(decoded);
+      final data = Map<String, dynamic>.from(decoded);
+      data['_http_status_code'] = response.statusCode;
+      return data;
     } finally {
       client.close(force: true);
     }
@@ -502,20 +504,54 @@ class MicrosoftOAuthService {
   }
 
   String _errorMessage(Map<String, dynamic> data) {
-    final description = (data['error_description'] ?? data['error'] ??
-            'erreur inconnue')
-        .toString()
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
-    if (description.contains('AADSTS7000012')) {
-      return 'Le jeton Microsoft appartient à une autre autorité. Supprimez l’ancien compte Outlook de StrasseMails, puis reconnectez-le avec cette version utilisant l’autorité Microsoft commune (/common).';
+    final parts = <String>[];
+    final error = (data['error'] ?? '').toString().trim();
+    if (error.isNotEmpty) {
+      parts.add('OAuth : $error');
     }
-    if (description.contains('AADSTS9002313')) {
-      return 'Microsoft a rejeté le jeton de renouvellement Outlook comme invalide. Supprimez le compte Outlook de StrasseMails, puis reconnectez-le pour obtenir un nouveau jeton.';
+
+    final description = (data['error_description'] ?? '').toString();
+    final normalizedDescription =
+        description.replaceAll(RegExp(r'\\s+'), ' ').trim();
+    if (normalizedDescription.isNotEmpty) {
+      parts.add(normalizedDescription);
     }
-    return description.length > 420
-        ? description.substring(0, 420)
-        : description;
+
+    final errorCodes = data['error_codes'];
+    if (errorCodes is List && errorCodes.isNotEmpty) {
+      parts.add('Codes Microsoft : ${errorCodes.join(', ')}');
+    }
+
+    final statusCode = data['_http_status_code'];
+    if (statusCode != null) {
+      parts.add('HTTP : $statusCode');
+    }
+
+    final traceId = (data['trace_id'] ?? '').toString().trim();
+    if (traceId.isNotEmpty) {
+      parts.add('Trace ID : $traceId');
+    }
+
+    final correlationId = (data['correlation_id'] ?? '').toString().trim();
+    if (correlationId.isNotEmpty) {
+      parts.add('Correlation ID : $correlationId');
+    }
+
+    final timestamp = (data['timestamp'] ?? '').toString().trim();
+    if (timestamp.isNotEmpty) {
+      parts.add('Date Microsoft : $timestamp');
+    }
+
+    final errorUri = (data['error_uri'] ?? '').toString().trim();
+    if (errorUri.isNotEmpty) {
+      parts.add('Référence : $errorUri');
+    }
+
+    if (parts.isEmpty) {
+      return 'Microsoft a renvoyé une erreur OAuth sans détail exploitable.';
+    }
+    final message = parts.join(' | ');
+    return message.length > 1200 ? message.substring(0, 1200) : message;
   }
 
   Future<MicrosoftOAuthIdentity> signIn({
